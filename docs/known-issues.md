@@ -77,6 +77,25 @@ What's left:
 
 **Don't `/login` over SSH (observed 2026-10-27).** It saved the sign-in to `~/.claude/.credentials.json`, a plain-text file. It also happened just before the [half-broken server](#the-server-showed-connected-but-stopped-starting-new-sessions). See [signing in again](operator-guide.md#signing-in-again) for what to do instead.
 
+## The sign-in can lapse, and nothing says so
+
+**Status:** cause unknown; `rc-loop` and `rc-doctor` now catch it (2026-11-28).
+
+**Observed (2026-11-18 to 28):**
+- **The server stopped on Nov 18.** It had run since Oct 26, and its last debug log line was `session_token expired (exp=…) — no refresh was delivered, exiting`.
+- **Nothing started it for eight days.** There are no debug logs from Nov 18 to Nov 26, so `rc-loop` wasn't starting the server. We don't know why: the `rc` window that would show it was gone by the time we looked.
+- **From Nov 26 it failed every 30 seconds.** Each start printed `Error: You must be logged in to use Remote Control.` and exited; `rc-loop` restarted it. That made 5,600 restarts and 180 MB of debug logs by Nov 28.
+- **Claude Code was signed out even on the Mac's screen.** After a reboot, `claude auth status` inside the desktop login, with the keychain unlocked, reported `"loggedIn": false`. The keychain entry `Claude Code-credentials` was still there (last changed Nov 15), but Claude Code no longer treated it as a sign-in.
+- **`rc-doctor` was all `ok` except the tmux check,** because it didn't check the sign-in.
+- **`claude auth login` in Terminal on the Mac's screen fixed it.** `rc-loop` started the server on its next try, **Connected**, under a new environment ID. No session came back: the last one had stopped ten days earlier, well past the four-hour window.
+
+**What changed:**
+- **`rc-loop` checks the sign-in before each start.** When signed out, it prints `claude isn't signed in…` in the `rc` window and checks again every minute (`RC_SIGNIN_RETRY`), without starting the server or writing a debug log.
+- **`rc-doctor` reads the result** from `~/.local/state/rc-loop/status` (`RC_STATE_FILE`). It can't ask Claude Code itself, because over SSH it always looks signed out (see [the keychain item](#credentials-stored-in-the-keychain-dont-work-over-ssh)).
+- **`rc-doctor` also fails if the server started more than three times in the last hour,** whatever the reason.
+
+**Unverified:** why the sign-in lapsed. The Mac didn't restart between Oct 26 and Nov 28 (`last`); whether it stayed online is unknown. Run `rc-doctor` now and then, not only after a restart.
+
 ## Server mode exits after about 10 minutes offline
 
 **Status:** documented by Anthropic, not yet observed here.

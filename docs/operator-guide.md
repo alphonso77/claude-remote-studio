@@ -132,7 +132,7 @@ exit                  # or, from outside: tmux kill-session -t rc
      ```
      A Terminal window opens on the Mac's screen. You can close it once the server shows **Connected**: tmux keeps running.
 3. **If `RC_CHROME=1`, check the browser.** macOS may reopen it at login; otherwise open it (`open -a "Brave Browser"`, or yours). Claude Code doesn't start it. While you're in Screen Sharing, look for a Claude prompt in the browser: after our restart it asked to name the Claude Code session and waited for **OK**.
-4. **Run `rc-doctor`.** Every line should say `ok`.
+4. **Run `rc-doctor`.** Every line should say `ok`. If it says Claude Code isn't signed in, sign in again (see [signing in again](#signing-in-again)); `rc-loop` starts the server within a minute after that.
 5. **Expect only the server's own session back.** Sessions started from the phone won't return after a reboot. Start new ones from the Code tab, or bring one back with `--session-id` within about four hours (above). Over SSH, start it in a new window of the `rc` tmux session, which is signed in:
    ```sh
    tmux new-window -t rc -n <name> -c <worktree folder>

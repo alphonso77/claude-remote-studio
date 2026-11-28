@@ -151,6 +151,7 @@ rc-doctor
 ```
 
 - [ ] Every line says `ok` (`note` lines are informational, for example when you don't use Ollama). With the tunnel set up, that includes "tunnel asks for credentials". A `FAIL` saying the tunnel answered without credentials means anyone can use the model: stop the tunnel (`launchctl bootout gui/$(id -u)/<label>`) and see [Ollama tunnel](ollama-tunnel.md).
+- [ ] Including "claude was signed in when rc-loop last started the server" and "server isn't restarting repeatedly". The sign-in can lapse while the Mac sits unused (see [known issues](known-issues.md#the-sign-in-can-lapse-and-nothing-says-so)), so run `rc-doctor` now and then, not only after a restart.
 - [ ] In the `rc` tmux window (`tmux attach -t rc`), the top line says **Connected**, and the capacity count matches the number of sessions you expect.
 - [ ] The phone shows your sessions with a green dot.
 
