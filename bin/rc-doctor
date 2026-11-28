@@ -45,6 +45,12 @@ esac
 logdir="${RC_DEBUG_DIR-$HOME/Library/Logs/rc-loop}"
 if [[ -n "$logdir" && -d "$logdir" ]]; then
   starts=( "$logdir"/remote-control-<->-<->.log(Nmm-60) )
+  # A sign-in can vanish under a running server: it stays Connected but can't renew its sessions
+  # (observed 2026-11-17 to 26), and rc-loop's check only runs before a start. Its log says so.
+  newest=( "$logdir"/remote-control-<->-<->.log(N.om[1]) )
+  if (( ${#newest} )) && lost=$(grep -m1 -E 'No OAuth token available for refresh|Fatal bridge error' "$newest[1]"); then
+    bad "the server lost its sign-in at ${lost[1,16]} UTC (${newest[1]:t}); sign in again, then restart the server"
+  else pass "the server's log shows no lost sign-in"; fi
   (( ${#starts} > 3 )) && bad "the server started ${#starts} times in the last hour; see the newest log in $logdir and the rc window" \
     || pass "server isn't restarting repeatedly (${#starts} start(s) in the last hour)"
 fi
