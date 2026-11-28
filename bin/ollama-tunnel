@@ -16,12 +16,14 @@ policy="${OLLAMA_TUNNEL_POLICY:-$HOME/.config/ollama-tunnel/policy.yml}"
 
 if [[ "$1" == "new-password" ]]; then
   user="${2:-ollama}"
+  [[ "$user" =~ '^[A-Za-z0-9._-]+$' ]] || { echo "ollama-tunnel: user name may contain only letters, digits, . _ and -" >&2; exit 2; }
   pass=$(openssl rand -hex 24)
   [[ "$pass" =~ '^[0-9a-f]{48}$' ]] || { echo "ollama-tunnel: openssl didn't produce a password; nothing written" >&2; exit 1; }
   mkdir -p "${policy:h}"
   # Write a private temp file, then move it into place: rewriting the existing file would keep
   # its old mode until the chmod below.
   tmp="${policy}.new.$$"
+  trap 'rm -f "$tmp"' EXIT INT TERM
   (umask 077; cat > "$tmp" <<EOF
 on_http_request:
   - actions:
@@ -46,6 +48,6 @@ command -v ngrok >/dev/null || { echo "ollama-tunnel: ngrok isn't on PATH (brew 
 # request, prompts and replies included, that any process on this Mac can read.
 # Refuse to start without auth: an open tunnel would let anyone on the internet use the model.
 [[ -f "$policy" ]] || { echo "ollama-tunnel: no policy file at $policy; run: ollama-tunnel new-password" >&2; exit 1; }
-grep -qE '^[[:space:]]*-[[:space:]]+type:[[:space:]]*basic-auth[[:space:]]*$' "$policy" || { echo "ollama-tunnel: $policy has no basic-auth action; refusing to start" >&2; exit 1; }
+grep -qE '^[[:space:]]*-[[:space:]]+type:[[:space:]]*basic-auth[[:space:]]*$' "$policy" || { echo "ollama-tunnel: $policy has no basic-auth action in the form new-password writes (- type: basic-auth); refusing to start" >&2; exit 1; }
 [[ "$(/usr/bin/stat -f %Lp "$policy")" == 600 ]] || { echo "ollama-tunnel: $policy must be mode 600 (chmod 600 it)" >&2; exit 1; }
 exec ngrok http "$port" --url "$url" --traffic-policy-file "$policy" --inspect=false --log stdout --log-format logfmt

@@ -31,10 +31,15 @@ else bad "clone isn't at origin/main (on $(git -C "$repo" branch --show-current)
 [[ -f "$HOME/.config/rc-loop.env" ]] && pass "~/.config/rc-loop.env exists" || bad "~/.config/rc-loop.env missing"
 # Match the rc-loop script itself, not anything that merely mentions it (a tail of its log
 # folder, the server's own --debug-file argument, the launch agent's start command).
-if pgrep -f '/zsh .*/rc-loop( |$)' >/dev/null; then pass "rc-loop is running"
+if pgrep -f '^([^ ]*/)?zsh ([^ ]*/)?rc-loop( |$)' >/dev/null; then pass "rc-loop is running"
 elif pgrep -f "claude remote-control" >/dev/null; then bad "a remote-control server is running, but not under rc-loop (started by hand or another script?)"
 else bad "no remote-control server is running"; fi
 tmux has-session -t '=rc' 2>/dev/null && pass "tmux session rc exists" || bad "no tmux session named rc"
+# The docs' commands target the server's window by name ('=rc:=server').
+if tmux has-session -t '=rc' 2>/dev/null; then
+  tmux list-windows -t '=rc' -F '#W' 2>/dev/null | grep -qx server && pass "the rc session has a window named server" \
+    || bad "the rc session has no window named server; rename the server's window: tmux rename-window -t '=rc:<index>' server"
+fi
 # rc-loop records whether claude was signed in at its last check; asking claude here would
 # report signed out over SSH even when it isn't (docs/known-issues.md, keychain item).
 state="${RC_STATE_FILE:-$HOME/.local/state/rc-loop/status}"
