@@ -33,6 +33,21 @@ if pgrep -f "rc-loop" >/dev/null; then pass "rc-loop is running"
 elif pgrep -f "claude remote-control" >/dev/null; then bad "a remote-control server is running, but not under rc-loop (started by hand or another script?)"
 else bad "no remote-control server is running"; fi
 tmux has-session -t rc 2>/dev/null && pass "tmux session rc exists" || bad "no tmux session named rc"
+# rc-loop records whether claude was signed in at its last check; asking claude here would
+# report signed out over SSH even when it isn't (docs/known-issues.md, keychain item).
+state="${RC_STATE_FILE:-$HOME/.local/state/rc-loop/status}"
+case "$(cat "$state" 2>/dev/null)" in
+  started*)    pass "claude was signed in when rc-loop last started the server (${$(<"$state")#started })" ;;
+  signed-out*) bad "claude isn't signed in (rc-loop, ${$(<"$state")#signed-out }); run claude auth login in Terminal on the Mac's screen" ;;
+  *)           note "no sign-in status from rc-loop yet ($state)" ;;
+esac
+# One debug log per server start, so several fresh ones mean the server keeps exiting.
+logdir="${RC_DEBUG_DIR-$HOME/Library/Logs/rc-loop}"
+if [[ -n "$logdir" && -d "$logdir" ]]; then
+  starts=( "$logdir"/remote-control-<->-<->.log(Nmm-60) )
+  (( ${#starts} > 3 )) && bad "the server started ${#starts} times in the last hour; see the newest log in $logdir and the rc window" \
+    || pass "server isn't restarting repeatedly (${#starts} start(s) in the last hour)"
+fi
 [[ "$(pmset -g 2>/dev/null | awk '$1=="sleep"{print $2}')" == 0 ]] && pass "system sleep is off" || bad "system sleep is on; Remote Control can't serve sessions while the Mac sleeps"
 if [[ "${RC_CHROME:-}" == 1 ]]; then
   # Chrome/Brave keep it two levels down (Google/Chrome), Edge one (Microsoft Edge).
