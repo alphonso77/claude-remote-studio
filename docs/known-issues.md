@@ -27,7 +27,7 @@ Two things happened shortly before. Either may be related, or neither:
 - At 9:49, Claude Code updated itself to 2.1.311 while the server was still running 2.1.309.
 - At 9:52, a `/login` over SSH created `~/.claude/.credentials.json`, a plain-text sign-in file (see [signing in](operator-guide.md#signing-in-again)).
 
-**Next time:** `rc-loop` now gives the server a debug log, one file per start, in `~/Library/Logs/rc-loop/` (or `RC_DEBUG_DIR`). Claude Code also writes a log per session there (`remote-control-<time>-cse_<id>.log`), a `latest` link to it, and a transcript per session (`bridge-transcript-cse_<id>.jsonl`). The one transcript we looked at held control messages, including account details and diffs of the repo's working tree, but no conversation messages (observed 2026-10-27); whether a transcript ever holds conversation text is untested. The debug logs themselves do hold conversation text: messages, tool calls and tool output, which can include file contents and command output (observed 2026-10-27). Treat the folder as private. A restart starts a new file, but `rc-loop` deletes logs and transcripts not written to for 14 days, so copy the files from the bad run somewhere else. Whether a session idle for more than 14 days needs its transcript to come back after a restart is untested. Note the time it stopped working and the Claude Code version (`claude --version`, and the version `rc-loop` printed at its start).
+**Next time:** `rc-loop` now gives the server a debug log, one file per start, in `~/Library/Logs/rc-loop/` (or `RC_DEBUG_DIR`). Claude Code also writes a log per session there (`remote-control-<time>-cse_<id>.log`), a `latest` link to it, and a transcript per session (`bridge-transcript-cse_<id>.jsonl`). The one transcript we looked at held control messages, including account details and diffs of the repo's working tree, but no conversation messages (observed 2026-10-27); whether a transcript ever holds conversation text is untested. The debug logs themselves do hold conversation text: messages, tool calls and tool output, which can include file contents and command output (observed 2026-10-27). Treat the folder as private. Claude Code rotates a log at 10 MB to `<name>.log.1`. A restart starts a new file, but `rc-loop` deletes logs (rotated ones too) and transcripts not written to for 14 days, so copy the files from the bad run somewhere else. Whether a session idle for more than 14 days needs its transcript to come back after a restart is untested. Note the time it stopped working and the Claude Code version (`claude --version`, and the version `rc-loop` printed at its start).
 
 ## The desktop app's drop-down opens the server's own session
 
@@ -81,18 +81,21 @@ What's left:
 
 **Status:** cause unknown; `rc-loop` and `rc-doctor` now catch it (2026-11-28).
 
-**Observed (2026-11-18 to 28):**
-- **The server stopped on Nov 18.** It had run since Oct 26, and its last debug log line was `session_token expired (exp=…) — no refresh was delivered, exiting`.
-- **Nothing started it for eight days.** There are no debug logs from Nov 18 to Nov 26, so `rc-loop` wasn't starting the server. We don't know why: the `rc` window that would show it was gone by the time we looked.
-- **From Nov 26 it failed every 30 seconds.** Each start printed `Error: You must be logged in to use Remote Control.` and exited; `rc-loop` restarted it. That made 5,600 restarts and 180 MB of debug logs by Nov 28.
+**Observed (2026-11-15 to 28)**, from the server's debug logs (times UTC):
+- **The sign-in went missing on Nov 15.** The server had run since Oct 26. The keychain entry `Claude Code-credentials` changed at 17:02. From 19:04, each session's token renewal failed with `No OAuth token available for refresh` (three tries, then `Refresh chain exhausted`), and the sessions' heartbeats got `401 … Token expired`. The sessions stopped answering then.
+- **Nov 17 to 18: the server's own session came back briefly.** It started again at 15:56 on Nov 17 (`No access token for session fetch`), couldn't renew either, and exited on Nov 18 at 04:57 (`session_token expired … no refresh was delivered`).
+- **The server kept running for eight more days with no sessions.** It went on polling for work with its environment secret, so it presumably still showed **Connected**. On Nov 25 a planned renewal of that secret got a 401.
+- **Nov 26, 15:09: the server exited.** The poll got a 401 (`OAuth access token has expired`), re-registering was refused, and it logged `Fatal bridge error`.
+- **From then on, every start failed, 30 seconds apart.** Each start printed `Error: You must be logged in to use Remote Control.` and exited; `rc-loop` restarted it. That made about 5,600 restarts, each with its own debug log, by Nov 28.
 - **Claude Code was signed out even on the Mac's screen.** After a reboot, `claude auth status` inside the desktop login, with the keychain unlocked, reported `"loggedIn": false`. The keychain entry `Claude Code-credentials` was still there (last changed Nov 15), but Claude Code no longer treated it as a sign-in.
-- **`rc-doctor` was all `ok` except the tmux check,** because it didn't check the sign-in.
+- **`rc-doctor` didn't check the sign-in.** From Nov 15 to 26, while the server ran without it, every check would have passed.
 - **`claude auth login` in Terminal on the Mac's screen fixed it.** `rc-loop` started the server on its next try, **Connected**, under a new environment ID. No session came back: the last one had stopped ten days earlier, well past the four-hour window.
 
 **What changed:**
 - **`rc-loop` checks the sign-in before each start.** When signed out, it prints `claude isn't signed in…` in the `rc` window and checks again every minute (`RC_SIGNIN_RETRY`), without starting the server or writing a debug log.
 - **`rc-doctor` reads the result** from `~/.local/state/rc-loop/status` (`RC_STATE_FILE`). It can't ask Claude Code itself, because over SSH it always looks signed out (see [the keychain item](#credentials-stored-in-the-keychain-dont-work-over-ssh)).
 - **`rc-doctor` also fails if the server started more than three times in the last hour,** whatever the reason.
+- **`rc-doctor` also looks in the current server's debug log** for `No OAuth token available for refresh` or `Fatal bridge error`. That catches a sign-in that vanishes while the server runs, which `rc-loop`'s check can't see, since it only runs before a start. Those messages are Claude Code's own wording and may change.
 
 **Unverified:** why the sign-in lapsed. The Mac didn't restart between Oct 26 and Nov 28 (`last`); whether it stayed online is unknown. Run `rc-doctor` now and then, not only after a restart.
 
