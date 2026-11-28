@@ -29,16 +29,18 @@ git -C "$repo" fetch -q origin 2>/dev/null
 if [[ "$(git -C "$repo" rev-parse HEAD)" == "$(git -C "$repo" rev-parse origin/main 2>/dev/null)" ]]; then pass "clone is at origin/main"
 else bad "clone isn't at origin/main (on $(git -C "$repo" branch --show-current); git switch main && git pull)"; fi
 [[ -f "$HOME/.config/rc-loop.env" ]] && pass "~/.config/rc-loop.env exists" || bad "~/.config/rc-loop.env missing"
-if pgrep -f "rc-loop" >/dev/null; then pass "rc-loop is running"
+# Match the rc-loop script itself, not anything that merely mentions it (a tail of its log
+# folder, the server's own --debug-file argument, the launch agent's start command).
+if pgrep -f '/zsh .*/rc-loop( |$)' >/dev/null; then pass "rc-loop is running"
 elif pgrep -f "claude remote-control" >/dev/null; then bad "a remote-control server is running, but not under rc-loop (started by hand or another script?)"
 else bad "no remote-control server is running"; fi
-tmux has-session -t rc 2>/dev/null && pass "tmux session rc exists" || bad "no tmux session named rc"
+tmux has-session -t '=rc' 2>/dev/null && pass "tmux session rc exists" || bad "no tmux session named rc"
 # rc-loop records whether claude was signed in at its last check; asking claude here would
 # report signed out over SSH even when it isn't (docs/known-issues.md, keychain item).
 state="${RC_STATE_FILE:-$HOME/.local/state/rc-loop/status}"
 case "$(cat "$state" 2>/dev/null)" in
   started*)    pass "claude was signed in when rc-loop last started the server (${$(<"$state")#started })" ;;
-  signed-out*) bad "claude isn't signed in (rc-loop, ${$(<"$state")#signed-out }); run claude auth login in Terminal on the Mac's screen" ;;
+  signed-out*) bad "claude isn't signed in (rc-loop, ${$(<"$state")#signed-out }); run claude auth login in Terminal on the Mac's screen (if the rc session was started from SSH, it can't see the keychain: restart it from the Mac's screen instead)" ;;
   *)           note "no sign-in status from rc-loop yet ($state)" ;;
 esac
 # One debug log per server start, so several fresh ones mean the server keeps exiting.
@@ -75,7 +77,7 @@ if [[ -f "$HOME/.config/ollama-tunnel.env" ]]; then
   source "$HOME/.config/ollama-tunnel.env"
   policy="${OLLAMA_TUNNEL_POLICY:-$HOME/.config/ollama-tunnel/policy.yml}"
   if [[ ! -f "$policy" ]]; then bad "no tunnel policy file at $policy (ollama-tunnel new-password)"
-  elif [[ "$(stat -f %Lp "$policy")" != 600 ]]; then bad "$policy isn't mode 600"
+  elif [[ "$(/usr/bin/stat -f %Lp "$policy")" != 600 ]]; then bad "$policy isn't mode 600"
   else pass "tunnel policy file is private"; fi
   pgrep -f "ngrok http .*--traffic-policy-file" >/dev/null && pass "ollama-tunnel is running" || bad "ollama-tunnel isn't running (launch agent loaded?)"
   if [[ -n "${OLLAMA_TUNNEL_URL:-}" ]]; then

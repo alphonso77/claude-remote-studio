@@ -2,7 +2,7 @@
 
 Use this only if an app you host elsewhere (on Railway, say) calls the Mac's model. Sessions on the Mac don't need it: they reach Ollama on localhost through `ask-local`.
 
-`bin/ollama-tunnel` publishes Ollama at a reserved ngrok URL and turns away any request without the right HTTP Basic-auth credentials. The credentials live in an ngrok traffic policy file that only your user can read (mode 600). They're never on ngrok's command line, so they stay out of shell history and the process list. The script refuses to start if that file is missing, has no `basic-auth` action, or is readable by others.
+`bin/ollama-tunnel` publishes Ollama at a reserved ngrok URL and turns away any request without the right HTTP Basic-auth credentials. The credentials live in an ngrok traffic policy file that only your user can read (mode 600). They're never on ngrok's command line, so they stay out of shell history and the process list. The script refuses to start if that file is missing, has no `basic-auth` action, or is readable by others. The check in step 3 below feeds the password to `curl` on its standard input for the same reason.
 
 | Piece | Where |
 |---|---|
@@ -60,7 +60,7 @@ Rotate when your host reports a leak of environment variables, when someone who 
    url=$(source ~/.config/ollama-tunnel.env; echo $OLLAMA_TUNNEL_URL)
    cred=$(grep -oE '"[^"]+:[^"]+"' ~/.config/ollama-tunnel/policy.yml | tr -d '"')
    curl -s -o /dev/null -w 'no creds:  %{http_code}\n' "$url/api/version"                  # 401
-   curl -s -o /dev/null -w 'new creds: %{http_code}\n' -u "$cred" "$url/api/version"       # 200
+   printf 'user = "%s"\n' "$cred" | curl -s -o /dev/null -w 'new creds: %{http_code}\n' -K - "$url/api/version"   # 200
    ```
 4. **Update every client** that holds the old value. For example, on Railway, set it for each service and environment that calls the model:
    ```sh
@@ -83,6 +83,7 @@ grep '^\[GIN\]' ~/Library/Logs/ollama.log | awk -F'|' '{split($1,d," "); gsub(/ 
 
 ## Notes
 
+- **ngrok's request inspector is off.** By default ngrok keeps a copy of each request at `http://127.0.0.1:4040`, prompts and replies included, readable by any process on the Mac. `ollama-tunnel` passes `--inspect=false`. Before 2026-11-28 it didn't, so a tunnel started by an older copy keeps recording until it restarts (`launchctl kickstart -k gui/$(id -u)/<label>`).
 - **ngrok's `--basic-auth` flag:** ngrok 3.39's `ngrok http --help` no longer lists it. Basic auth now goes through a traffic policy, which is what `ollama-tunnel` writes.
 - **The tunnel doesn't need Ollama on all interfaces.** ngrok connects to `localhost`. If Ollama's launch agent sets `OLLAMA_HOST=0.0.0.0:11434`, anyone on your home network can use the model with no password. Use `127.0.0.1:11434` unless something else on your network needs it.
 - **After a reboot:** the agent starts at login (observed 2026-10-26). With FileVault on, someone has to unlock the Mac and log in first; both can be done remotely (see the [operator guide](operator-guide.md#after-a-reboot-or-power-loss)).

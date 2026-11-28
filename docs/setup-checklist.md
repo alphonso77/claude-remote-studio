@@ -116,7 +116,7 @@ Only if an app you host elsewhere calls this Mac's model. Sessions on the Mac do
   sed 's/com\.example\./com.yourname./' ~/code/claude-remote-studio/launchd/com.example.rc-loop.plist \
     > ~/Library/LaunchAgents/com.yourname.rc-loop.plist
   ```
-  Loading it now isn't needed; it runs at the next login. If you load it anyway (`launchctl bootstrap gui/$(id -u) <that file>`), it sees the `rc` session from step 6 and does nothing.
+  Don't load it now: it runs at the next login. Loaded before step 6, it would create the `rc` session itself 20 seconds later, and step 6's `tmux new -s rc` would then fail with `duplicate session`. Once step 6 is done, loading it (`launchctl bootstrap gui/$(id -u) <that file>`) is harmless: it sees the `rc` session and does nothing.
 - [ ] **Turn on "Start up automatically after a power failure"** (System Settings → Energy, or `sudo pmset -a autorestart 1`).
 - [ ] **For recovering remotely with FileVault on:** turn on Remote Login and Screen Sharing (System Settings → General → Sharing). The [operator guide](operator-guide.md#after-a-reboot-or-power-loss) has the steps.
 
@@ -124,7 +124,7 @@ Only if an app you host elsewhere calls this Mac's model. Sessions on the Mac do
 
 - [ ] **Start it inside tmux, from the Mac's own Terminal:**
   ```sh
-  tmux new -s rc
+  tmux new -s rc -n server
   rc-loop            # inside the tmux window
   ```
   Answer `y` to `Enable Remote Control?`. `rc-loop` passes `--spawn` for you, so you won't be asked for a spawn mode.

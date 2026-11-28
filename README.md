@@ -58,10 +58,11 @@ The full walkthrough, with checks, is the [setup checklist](docs/setup-checklist
 git clone https://github.com/alphonso77/claude-remote-studio ~/code/claude-remote-studio
 ~/code/claude-remote-studio/install.sh
 
+mkdir -p ~/.config
 cp ~/code/claude-remote-studio/config/rc-loop.env.example ~/.config/rc-loop.env
 $EDITOR ~/.config/rc-loop.env           # set RC_REPO and RC_NAME
 
-tmux new -s rc                           # then, inside tmux:
+tmux new -s rc -n server                 # then, inside tmux:
 rc-loop
 ```
 
