@@ -64,9 +64,21 @@ Pick a moment when no session is mid-task, and warn any lead session that coordi
 
 **Restart the server on purpose** (picks up a changed `rc-loop` or config):
 
-1. Attach to `rc`, press `Ctrl+C` until you're at a shell prompt.
+1. Attach to `rc`, press `Ctrl+C` until you're at a shell prompt: once stops the server, and again stops `rc-loop` while it waits to restart it.
 2. Run `rc-loop`.
 3. Detach.
+
+Over SSH, without attaching, the same thing is:
+
+```sh
+tmux send-keys -t rc C-c; sleep 5   # stops the server; rc-loop prints "Restarting in 30s"
+tmux send-keys -t rc C-c            # stops rc-loop while it waits
+tmux send-keys -t rc rc-loop Enter
+```
+
+Wait those few seconds (observed 2026-11-28): the server takes a moment to exit, and a second `Ctrl+C` sent while it's still shutting down reaches the server rather than `rc-loop`, so the loop starts a new server. Check the window (`tmux capture-pane -p -t rc | tail -3`) shows a prompt before the last line. Each restart counts toward `rc-doctor`'s "started more than three times in the last hour" check, so expect that `FAIL` for an hour after several test restarts.
+
+`Ctrl+C` leaves a prompt because the `rc` window is an ordinary shell with `rc-loop` typed into it. The launch agent and the setup checklist both start it that way. If you start the session with `rc-loop` as its only program instead (`tmux new -s rc rc-loop`), stopping `rc-loop` closes the window, and with it the `rc` session if that was its only window. A new session started over SSH isn't signed in (observed 2026-11-28, with an earlier version of the launch agent).
 
 Do this in the existing `rc` pane rather than a new SSH shell. That pane descends from a Terminal opened on the Mac's own screen. A fresh SSH shell won't work: Claude Code reports "Not logged in" over SSH (see [known issues](known-issues.md)). Don't do this from a session the server is serving: stopping the server ends that session too. In our test, only the session the server started with came back. Sessions started from the phone had to be brought back one at a time (next item), and in a later restart one of them lost its worktree folder and branch, so record each one's commit first ([above](#before-a-planned-restart)).
 
