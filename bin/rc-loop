@@ -36,7 +36,21 @@ echo "rc-loop: claude $ver at $(command -v claude)"
 # RC_DEBUG_DIR="" turns it off. Logs older than 14 days are deleted at each start.
 logdir="${RC_DEBUG_DIR-$HOME/Library/Logs/rc-loop}"
 [[ -n "$logdir" ]] && { mkdir -p "$logdir" || { echo "rc-loop: can't create $logdir; no debug log" >&2; logdir=""; }; }
+# One line for rc-doctor: "signed-out <time>" or "started <time>". rc-doctor can't ask claude
+# itself over SSH, where the keychain is out of reach and every login looks signed out.
+state="${RC_STATE_FILE:-$HOME/.local/state/rc-loop/status}"
+mkdir -p "${state:h}"
+signin_delay="${RC_SIGNIN_RETRY:-60}"
 while true; do
+  # A signed-out server exits at once; without this check that meant a restart and a debug log
+  # every 30s for days (observed 2026-11-26 to 28, after the sign-in lapsed unnoticed).
+  if ! claude auth status 2>/dev/null | grep -q '"loggedIn": *true'; then
+    echo "signed-out $(date '+%Y-%m-%d %H:%M')" > "$state"
+    echo "$(date '+%a %H:%M') claude isn't signed in. Run claude auth login in Terminal on this Mac's screen. Checking again in ${signin_delay}s."
+    sleep "$signin_delay"
+    continue
+  fi
+  echo "started $(date '+%Y-%m-%d %H:%M')" > "$state"
   run_args=("${args[@]}")
   if [[ -n "$logdir" ]]; then
     find "$logdir" -maxdepth 1 -type f -name 'remote-control-*.log' -mtime +14 -delete
