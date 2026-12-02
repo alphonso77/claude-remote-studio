@@ -16,9 +16,15 @@ policy="${OLLAMA_TUNNEL_POLICY:-$HOME/.config/ollama-tunnel/policy.yml}"
 
 if [[ "$1" == "new-password" ]]; then
   user="${2:-ollama}"
+  [[ "$user" =~ '^[A-Za-z0-9._-]+$' ]] || { echo "ollama-tunnel: user name may contain only letters, digits, . _ and -" >&2; exit 2; }
   pass=$(openssl rand -hex 24)
+  [[ "$pass" =~ '^[0-9a-f]{48}$' ]] || { echo "ollama-tunnel: openssl didn't produce a password; nothing written" >&2; exit 1; }
   mkdir -p "${policy:h}"
-  (umask 077; cat > "$policy" <<EOF
+  # Write a private temp file, then move it into place: rewriting the existing file would keep
+  # its old mode until the chmod below.
+  tmp="${policy}.new.$$"
+  trap 'rm -f "$tmp"' EXIT INT TERM
+  (umask 077; cat > "$tmp" <<EOF
 on_http_request:
   - actions:
       - type: basic-auth
@@ -27,8 +33,7 @@ on_http_request:
           credentials:
             - "$user:$pass"
 EOF
-  )
-  chmod 600 "$policy"
+  ) && chmod 600 "$tmp" && mv -f "$tmp" "$policy" || { rm -f "$tmp"; echo "ollama-tunnel: couldn't write $policy" >&2; exit 1; }
   echo "ollama-tunnel: wrote $policy" >&2
   echo "ollama-tunnel: restart the tunnel, then set this Authorization header on the client:" >&2
   print -r -- "Basic $(print -rn -- "$user:$pass" | base64)"
@@ -39,8 +44,10 @@ if [[ -z "$url" ]]; then
   echo 'ollama-tunnel: set OLLAMA_TUNNEL_URL in ~/.config/ollama-tunnel.env' >&2; exit 2
 fi
 command -v ngrok >/dev/null || { echo "ollama-tunnel: ngrok isn't on PATH (brew install ngrok)" >&2; exit 1; }
+# --inspect=false: ngrok's local inspector (127.0.0.1:4040) would otherwise keep a copy of each
+# request, prompts and replies included, that any process on this Mac can read.
 # Refuse to start without auth: an open tunnel would let anyone on the internet use the model.
 [[ -f "$policy" ]] || { echo "ollama-tunnel: no policy file at $policy; run: ollama-tunnel new-password" >&2; exit 1; }
-grep -q 'type: basic-auth' "$policy" || { echo "ollama-tunnel: $policy has no basic-auth action; refusing to start" >&2; exit 1; }
-[[ "$(stat -f %Lp "$policy")" == 600 ]] || { echo "ollama-tunnel: $policy must be mode 600 (chmod 600 it)" >&2; exit 1; }
-exec ngrok http "$port" --url "$url" --traffic-policy-file "$policy" --log stdout --log-format logfmt
+grep -qE '^[[:space:]]*-[[:space:]]+type:[[:space:]]*basic-auth[[:space:]]*$' "$policy" || { echo "ollama-tunnel: $policy has no basic-auth action in the form new-password writes (- type: basic-auth); refusing to start" >&2; exit 1; }
+[[ "$(/usr/bin/stat -f %Lp "$policy")" == 600 ]] || { echo "ollama-tunnel: $policy must be mode 600 (chmod 600 it)" >&2; exit 1; }
+exec ngrok http "$port" --url "$url" --traffic-policy-file "$policy" --inspect=false --log stdout --log-format logfmt

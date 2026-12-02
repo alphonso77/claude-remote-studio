@@ -116,7 +116,7 @@ Only if an app you host elsewhere calls this Mac's model. Sessions on the Mac do
   sed 's/com\.example\./com.yourname./' ~/code/claude-remote-studio/launchd/com.example.rc-loop.plist \
     > ~/Library/LaunchAgents/com.yourname.rc-loop.plist
   ```
-  Loading it now isn't needed; it runs at the next login. If you load it anyway (`launchctl bootstrap gui/$(id -u) <that file>`), it sees the `rc` session from step 6 and does nothing.
+  Don't load it now: it runs at the next login. Loaded before step 6, it would create the `rc` session itself 20 seconds later, and step 6's `tmux new -s rc` would then fail with `duplicate session`. If `tmux ls` already lists `rc` when you reach step 6 (after a logout or a reboot), attach to it instead of creating it. Once step 6 is done, loading it (`launchctl bootstrap gui/$(id -u) <that file>`) is harmless: it sees the `rc` session and does nothing.
 - [ ] **Turn on "Start up automatically after a power failure"** (System Settings → Energy, or `sudo pmset -a autorestart 1`).
 - [ ] **For recovering remotely with FileVault on:** turn on Remote Login and Screen Sharing (System Settings → General → Sharing). The [operator guide](operator-guide.md#after-a-reboot-or-power-loss) has the steps.
 
@@ -124,7 +124,7 @@ Only if an app you host elsewhere calls this Mac's model. Sessions on the Mac do
 
 - [ ] **Start it inside tmux, from the Mac's own Terminal:**
   ```sh
-  tmux new -s rc
+  tmux new -s rc -n server
   rc-loop            # inside the tmux window
   ```
   Answer `y` to `Enable Remote Control?`. `rc-loop` passes `--spawn` for you, so you won't be asked for a spawn mode.
@@ -152,7 +152,7 @@ rc-doctor
 
 - [ ] Every line says `ok` (`note` lines are informational, for example when you don't use Ollama). With the tunnel set up, that includes "tunnel asks for credentials". A `FAIL` saying the tunnel answered without credentials means anyone can use the model: stop the tunnel (`launchctl bootout gui/$(id -u)/<label>`) and see [Ollama tunnel](ollama-tunnel.md).
 - [ ] Including "claude was signed in when rc-loop last started the server" and "server isn't restarting repeatedly". The sign-in can lapse while the Mac sits unused (see [known issues](known-issues.md#the-sign-in-can-lapse-and-nothing-says-so)), so run `rc-doctor` now and then, not only after a restart.
-- [ ] In the `rc` tmux window (`tmux attach -t rc`), the top line says **Connected**, and the capacity count matches the number of sessions you expect.
+- [ ] In the `rc` tmux window (`tmux attach -t '=rc:=server'`), the top line says **Connected**, and the capacity count matches the number of sessions you expect.
 - [ ] The phone shows your sessions with a green dot.
 
 If something's off, see the [operator guide](operator-guide.md) and [known issues](known-issues.md).
