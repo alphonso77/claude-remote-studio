@@ -6,7 +6,7 @@ What you'll see on the Mac's screen, what each part does, and what to do (and no
 
 When you look at the Mac (at its screen or over Screen Sharing), Terminal usually has a few tabs. Two kinds matter:
 
-**The `rc` tab: the server.** The tab title says `tmux new -s rc -n server` (or `tmux attach -t rc`), and a green tmux status bar at the bottom reads `[rc] 0:server*`. This is the one that keeps your phone sessions alive. It shows something like:
+**The `rc` tab: the server.** The tab title says `tmux new -s rc -n server` (or `tmux attach -t '=rc:=server'`), and a green tmux status bar at the bottom reads `[rc] 0:server*`. This is the one that keeps your phone sessions alive. It shows something like:
 
 ```
 ✔︎ Connected · my-project
@@ -44,10 +44,10 @@ Closing the Terminal tab or window, or quitting Terminal, only disconnects your 
 
 ## Everyday tasks
 
-**Look at the server from anywhere (SSH):**
+**Look at the server over SSH** (from away from home, too, with [remote access](remote-access.md) set up):
 
 ```sh
-ssh studio.local
+ssh <you>@<mac>.local
 /opt/homebrew/bin/tmux attach -t '=rc:=server'   # Ctrl+B then D to leave
 # or, without attaching:
 /opt/homebrew/bin/tmux capture-pane -p -t '=rc:=server' | tail -20
@@ -129,6 +129,8 @@ exit                           # or, from outside: tmux kill-session -t '=rc'
 1. **Unlock and log in.** With FileVault on, nothing runs until the disk is unlocked, and launch agents don't run until someone logs in to the desktop. Both can be done at the Mac's screen, or remotely (observed 2026-10-26):
    1. `ssh <you>@<mac>.local` and enter your **Mac password** at the `This system is locked` prompt. Your SSH key doesn't work at this stage. The Mac then boots to the login window, and SSH works normally a minute later.
    2. Log in through **Screen Sharing** (`vnc://<mac>.local`, or Finder → Go → Connect to Server…). Screen Sharing must already be on in System Settings → General → Sharing.
+
+   Away from home, `<mac>.local` doesn't resolve: do both through a tailnet instead (see [remote access](remote-access.md#unlocking-after-a-power-loss-from-away)).
 
    If the Mac is off after a power cut, someone has to press the power button, unless "Start up automatically after a power failure" is on (System Settings → Energy, or `sudo pmset -a autorestart 1`).
 2. **Wait about a minute.** With the launch agents installed (`launchd/`), Ollama, the [Ollama tunnel](ollama-tunnel.md) and the server start by themselves: the `rc-loop` agent starts the `rc` tmux session 20 seconds after login, signed in. Check with `tmux ls` and `tmux capture-pane -p -t '=rc:=server' | tail`. Without the `rc-loop` agent, start the server yourself, either:

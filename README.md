@@ -40,6 +40,7 @@ Built while building [Fratelli Software](https://fratellisoftware.com).
 | [`docs/known-issues.md`](docs/known-issues.md) | Open problems, unverified claims and gotchas. |
 | [`docs/multi-session.md`](docs/multi-session.md) | Running several cooperating sessions (lead, reviewer, smoke tester) on the Mac. |
 | [`docs/ollama-tunnel.md`](docs/ollama-tunnel.md) | Optional: setting up the tunnel, rotating its password, checking who used it. |
+| [`docs/remote-access.md`](docs/remote-access.md) | Optional: SSH, Screen Sharing and the FileVault unlock from away from home, with Tailscale. |
 
 ## Requirements
 
@@ -84,7 +85,7 @@ Check everything with `rc-doctor`.
 
 - Test from the phone **with Wi-Fi off**, so you're testing the same path you'll use when you're away.
 - Turn on push notifications: in a session, run `/config` and turn on **Push when actions required** and **Push when Claude decides**. Permission prompts then reach your phone.
-- Know what a reboot or power loss does. With the launch agents in `launchd/` installed, everything comes back at login. With FileVault on, someone has to unlock the Mac (over SSH works) and log in (Screen Sharing works) first. See the [operator guide](docs/operator-guide.md#after-a-reboot-or-power-loss), and turn on "Start up automatically after a power failure".
+- Know what a reboot or power loss does. With the launch agents in `launchd/` installed, everything comes back at login. With FileVault on, someone has to unlock the Mac (over SSH works) and log in (Screen Sharing works) first. See the [operator guide](docs/operator-guide.md#after-a-reboot-or-power-loss), and turn on "Start up automatically after a power failure". Away from home, SSH and Screen Sharing need a way onto your home network: see [remote access](docs/remote-access.md).
 
 ## Exposing Ollama to a hosted app (optional)
 
@@ -92,7 +93,7 @@ If an app you host elsewhere (on Railway, say) should use the Mac's model too, `
 
 ## Why it's built this way
 
-**Remote Control server mode, not a cloud environment.** The work needs the Mac's own checkout, tools, credentials and local model. Remote Control keeps execution on the Mac and only relays the conversation through Anthropic, with no open ports and no VPN. Server mode (`claude remote-control`) beats a single interactive session because one process serves many sessions, and you can start new ones from the phone when a session's context fills up.
+**Remote Control server mode, not a cloud environment.** The work needs the Mac's own checkout, tools, credentials and local model. Remote Control keeps execution on the Mac and only relays the conversation through Anthropic, with no open ports and no VPN. (A tailnet is optional, for SSH and Screen Sharing to the Mac when you're away; see [remote access](docs/remote-access.md).) Server mode (`claude remote-control`) beats a single interactive session because one process serves many sessions, and you can start new ones from the phone when a session's context fills up.
 
 **Worktree spawn mode.** Each session you start from the phone gets its own git worktree, so two sessions working at once can't edit the same files.
 
