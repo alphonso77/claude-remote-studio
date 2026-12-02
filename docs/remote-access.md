@@ -9,7 +9,7 @@
 | `<mac>` | The Mac's own Tailscale address: SSH and Screen Sharing. | Once the Mac has booted, even before anyone logs in. |
 | `<a-b-c-d>-via-<site>` | The Mac's home-network address, through another machine at home (the subnet router). | Any time the subnet router is up, including at the FileVault prompt. |
 
-Placeholders: `<mac>` is the Mac's name on the tailnet, `<a.b.c.d>` its home-network (Ethernet) address, `<site>` a number you pick for your home (0 to 65535), and `<router>` the machine at home that runs the subnet route.
+Placeholders: `<mac>` is the Mac's name on the tailnet, `<a.b.c.d>` its home-network (Ethernet) address (`<a-b-c-d>` is the same address written with dashes, as in DNS names), `<site>` a number you pick for your home (0 to 65535), and `<router>` the machine at home that runs the subnet route.
 
 ## 1. The Mac
 
@@ -22,12 +22,12 @@ sudo tailscale up --operator="$USER" --hostname=<mac>  # prints a sign-in URL; o
 ```
 
 - **Why the formula:** it's the open-source `tailscaled`, the only macOS variant that runs before login ([Tailscale's macOS variants](https://tailscale.com/kb/1065/macos-variants)). The Standalone and App Store apps start at login, so after a reboot you couldn't reach the login window to log in. Don't install two variants on one Mac.
-- `--operator` lets you run `tailscale status` and `tailscale set` without `sudo`.
+- `--operator` lets you run `tailscale up`, `set` and `down` without `sudo`.
 - **Turn off key expiry for the Mac** in the admin console (the Mac's `…` menu → **Disable key expiry**). Otherwise the Mac has to sign in again every few months (180 days by default), and it drops off the tailnet without telling you.
 
 ## 2. Your laptop
 
-Install the Standalone app ([download](https://pkgs.tailscale.com/stable/#macos)) and sign in to the same tailnet.
+Install the Standalone app ([download](https://pkgs.tailscale.com/stable/#macos)) and sign in to the same tailnet. macOS and Windows clients use subnet routes (section 3) by default; a Linux laptop needs `sudo tailscale set --accept-routes`.
 
 Point SSH at the tailnet name. `HostKeyAlias` reuses the host key you already trusted under the `.local` name, so there's no new-host prompt:
 
@@ -67,7 +67,8 @@ sudo tailscale up --hostname=<router> --operator="$USER" \
 - The alias's DNS name is the address with dashes, then `-via-<site>`: for example `192-168-1-20-via-7`.
 - To add another machine at home later, append its prefix: `tailscale set --advertise-routes=<prefix1>,<prefix2>`. `tailscale set` replaces the whole list.
 - **ufw:** Tailscale's own firewall rules accept tailnet traffic before ufw's, so you don't need ufw rules for it (observed on Ubuntu 24.04); the tailnet policy decides what gets through.
-- Tailscale asks 4via6 routers to run 1.102.3 or later.
+- 4via6 itself needs Tailscale 1.24 or later, but run 1.102.3 or later on the router: Tailscale's security advisory TS-2026-011 asks for it.
+- Tailscale's [subnet router guide](https://tailscale.com/kb/1019/subnets) turns on IPv4 forwarding too. A 4via6-only router doesn't need it (ours worked with IPv6 forwarding added), but it does no harm.
 
 Add an SSH entry for the unlock:
 
@@ -82,7 +83,7 @@ Host <mac>-lan
 
 The default policy lets every device reach every other on any port. Replace it in the admin console (Access controls) with one that names what's allowed. **Tag the subnet router and give tags no rights.** A tagged device doesn't act as you, so if the router machine also runs things you don't fully trust (a CI runner, say), they can't start connections to your devices. The route still works for you through it.
 
-The `tests` run when you save: a change that breaks one is refused, and nothing changes.
+The `tests` run when you save: a change that breaks one is refused, and nothing changes. A policy of this shape (IPv6 aliases in `hosts`, `autogroup:self` in the tests) saved with its tests passing on 2026-12-02.
 
 ```jsonc
 {
