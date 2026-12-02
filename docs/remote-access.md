@@ -70,15 +70,9 @@ sudo tailscale up --hostname=<router> --operator="$USER" \
 - 4via6 itself needs Tailscale 1.24 or later, but run 1.102.3 or later on the router: Tailscale's security advisory TS-2026-011 asks for it.
 - Tailscale's [subnet router guide](https://tailscale.com/kb/1019/subnets) turns on IPv4 forwarding too. A 4via6-only router doesn't need it (ours worked with IPv6 forwarding added), but it does no harm.
 
-Add SSH entries on your laptop. `HostKeyAlias` lets all of them share the host key you already saved for `<mac>.local`, so none asks you to confirm a new host:
+Add two more SSH entries next to the `<mac>` one from section 2. `HostKeyAlias` lets them share the host key you already saved for `<mac>.local`, so neither asks you to confirm a new host:
 
 ```
-# Over the tailnet: anywhere, once the Mac has booted.
-Host <mac>
-    HostName <mac>
-    HostKeyAlias <mac>.local
-    User <you>
-
 # Through the subnet router: anywhere, including at the FileVault prompt.
 Host <mac>-unlock
     HostName <a-b-c-d>-via-<site>
@@ -91,7 +85,7 @@ Host <mac>-lan
     User <you>
 ```
 
-With Tailscale off on your laptop, even at home, only the `-lan` entry works: the other two names only resolve through Tailscale.
+With Tailscale off on your laptop, even at home, only the `-lan` entry works: `<mac>` and `<mac>-unlock` only resolve through Tailscale.
 
 ## 4. The tailnet policy
 
