@@ -62,7 +62,7 @@ Two things happened shortly before. Either may be related, or neither:
 What's left:
 
 - **Turn on `autorestart`** (System Settings → Energy → "Start up automatically after a power failure", or `sudo pmset -a autorestart 1`; check with `pmset -g | grep autorestart`). Without it, the Mac stays off after a power cut until someone presses the button. With it, the Mac comes back to the FileVault prompt, ready for the SSH unlock. Not yet seen after a real power cut.
-- **Away from home**, the SSH unlock and Screen Sharing both need a way onto your home network. [Remote access](remote-access.md) has the Tailscale setup we use (2026-12-02): Tailscale on the Mac as a system daemon, which runs before login, and a subnet router on another machine at home for the FileVault prompt, when nothing on the Mac runs yet. Each part works with the Mac running; a real reboot unlocked from away is still untested.
+- **Away from home**, the SSH unlock and Screen Sharing both need a way onto your home network. [Remote access](remote-access.md) has the Tailscale setup we use (2026-12-02): Tailscale on the Mac as a system daemon, which runs before login, and a subnet router on another machine at home for the FileVault prompt, when nothing on the Mac runs yet. A real reboot unlocked this way from another network worked on 2026-12-02.
 - macOS can log in automatically after a power failure only if FileVault is off.
 
 ## Credentials stored in the keychain don't work over SSH

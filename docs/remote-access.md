@@ -143,7 +143,7 @@ This drops the default policy's Tailscale SSH section, which only matters if you
 2. A minute later the Mac is at the login window, and Tailscale on the Mac is running (it starts at boot). Screen Sharing to `<mac>` and log in.
 3. Carry on with the [operator guide](operator-guide.md#after-a-reboot-or-power-loss) from step 2.
 
-**Not yet tested end to end** (2026-12-02). Observed so far: SSH and Screen Sharing through the 4via6 route to the running Mac from a phone hotspot, and Screen Sharing to `<mac>` over the tailnet. A real reboot unlocked this way is still to do.
+**Tested end to end (2026-12-02),** from a different home network: the Mac was restarted with `sudo shutdown -r now`, and the FileVault prompt's SSH answered through the 4via6 route a few seconds after it went down, while the Mac's own Tailscale was still offline. `ssh <mac>-unlock` with the Mac password unlocked it. Screen Sharing to `<mac>` then reached the login window. After login the launch agents brought back the server and the tunnel; the server's own session came back, and `rc-doctor` was all `ok`.
 
 ## Things to know
 
