@@ -119,6 +119,7 @@ Only if an app you host elsewhere calls this Mac's model. Sessions on the Mac do
   Don't load it now: it runs at the next login. Loaded before step 6, it would create the `rc` session itself 20 seconds later, and step 6's `tmux new -s rc` would then fail with `duplicate session`. If `tmux ls` already lists `rc` when you reach step 6 (after a logout or a reboot), attach to it instead of creating it. Once step 6 is done, loading it (`launchctl bootstrap gui/$(id -u) <that file>`) is harmless: it sees the `rc` session and does nothing.
 - [ ] **Turn on "Start up automatically after a power failure"** (System Settings → Energy, or `sudo pmset -a autorestart 1`).
 - [ ] **For recovering remotely with FileVault on:** turn on Remote Login and Screen Sharing (System Settings → General → Sharing). The [operator guide](operator-guide.md#after-a-reboot-or-power-loss) has the steps.
+- [ ] **To do that from away from home:** set up [remote access](remote-access.md) with Tailscale, including the subnet router for the FileVault prompt.
 
 ## 6. Start the server
 
