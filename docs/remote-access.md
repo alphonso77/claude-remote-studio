@@ -70,14 +70,28 @@ sudo tailscale up --hostname=<router> --operator="$USER" \
 - 4via6 itself needs Tailscale 1.24 or later, but run 1.102.3 or later on the router: Tailscale's security advisory TS-2026-011 asks for it.
 - Tailscale's [subnet router guide](https://tailscale.com/kb/1019/subnets) turns on IPv4 forwarding too. A 4via6-only router doesn't need it (ours worked with IPv6 forwarding added), but it does no harm.
 
-Add an SSH entry for the unlock:
+Add SSH entries on your laptop. `HostKeyAlias` lets all of them share the host key you already saved for `<mac>.local`, so none asks you to confirm a new host:
 
 ```
-Host <mac>-lan
+# Over the tailnet: anywhere, once the Mac has booted.
+Host <mac>
+    HostName <mac>
+    HostKeyAlias <mac>.local
+    User <you>
+
+# Through the subnet router: anywhere, including at the FileVault prompt.
+Host <mac>-unlock
     HostName <a-b-c-d>-via-<site>
     HostKeyAlias <mac>.local
     User <you>
+
+# Home network only, with no Tailscale involved.
+Host <mac>-lan
+    HostName <mac>.local
+    User <you>
 ```
+
+With Tailscale off on your laptop, even at home, only the `-lan` entry works: the other two names only resolve through Tailscale.
 
 ## 4. The tailnet policy
 
@@ -131,7 +145,7 @@ This drops the default policy's Tailscale SSH section, which only matters if you
 
 ## Unlocking after a power loss, from away
 
-1. `ssh <mac>-lan` and enter your **Mac password** at `This system is locked`. Your SSH key doesn't work at this stage.
+1. `ssh <mac>-unlock` and enter your **Mac password** at `This system is locked`. Your SSH key doesn't work at this stage.
 2. A minute later the Mac is at the login window, and Tailscale on the Mac is running (it starts at boot). Screen Sharing to `<mac>` and log in.
 3. Carry on with the [operator guide](operator-guide.md#after-a-reboot-or-power-loss) from step 2.
 
@@ -139,6 +153,6 @@ This drops the default policy's Tailscale SSH section, which only matters if you
 
 ## Things to know
 
-- **`<mac>-lan` depends on the subnet router.** At home, keep a plain fallback (`<mac>.local`) for when it's down. `<mac>` doesn't depend on it.
+- **`<mac>-unlock` depends on the subnet router.** `<mac>` doesn't, and `<mac>-lan` needs neither Tailscale nor the router (but only works at home).
 - **Scripts that SSH by name** (a status monitor, say) work away from home only if they use the tailnet or `-via-` names.
 - **Signing in with GitHub:** the authorization page lists your organizations with **Grant** buttons. A personal tailnet doesn't need any of them, and an organization you don't grant stays "Restricted": Tailscale can only see what's public there.
