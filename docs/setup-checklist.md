@@ -54,6 +54,13 @@ Do every step in Terminal **on the Mac itself**, at its screen or over Screen Sh
   ollama list
   ```
   A mid-size instruct or coder model is the sweet spot. Set `ASK_LOCAL_MODEL` if you don't want the default in `bin/ask-local`.
+- [ ] **Optional: keep the model loaded across reboots.** `OLLAMA_KEEP_ALIVE=-1` keeps a model in memory only after something has used it, so after a reboot the first request waits while it loads (a minute or more for a large model). `ollama-warm` loads it at login instead:
+  ```sh
+  cp config/ollama-warm.env.example ~/.config/ollama-warm.env   # then list your models in it
+  cp launchd/com.example.ollama-warm.plist ~/Library/LaunchAgents/com.you.ollama-warm.plist   # rename the label inside too
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.you.ollama-warm.plist   # runs it now as well
+  ```
+  The listed models then stay in memory, so make sure they fit next to everything else. Once the settings file exists, `rc-doctor` fails when a listed model isn't loaded.
 - [ ] **`ask-local` works:**
   ```sh
   ask-local "Reply with one word: ready"

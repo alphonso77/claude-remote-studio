@@ -135,7 +135,7 @@ exit                           # or, from outside: tmux kill-session -t '=rc'
    Away from home, `<mac>.local` doesn't resolve: do both through a tailnet instead (see [remote access](remote-access.md#unlocking-after-a-power-loss-from-away)).
 
    If the Mac is off after a power cut, someone has to press the power button, unless "Start up automatically after a power failure" is on (System Settings → Energy, or `sudo pmset -a autorestart 1`).
-2. **Wait about a minute.** With the launch agents installed (`launchd/`), Ollama, the [Ollama tunnel](ollama-tunnel.md) and the server start by themselves: the `rc-loop` agent starts the `rc` tmux session 20 seconds after login, signed in. Check with `tmux ls` and `tmux capture-pane -p -t '=rc:=server' | tail`. Without the `rc-loop` agent, start the server yourself, either:
+2. **Wait about a minute.** With the launch agents installed (`launchd/`), Ollama, the [Ollama tunnel](ollama-tunnel.md) and the server start by themselves, and `ollama-warm` (if installed) loads the models: the `rc-loop` agent starts the `rc` tmux session 20 seconds after login, signed in. Check with `tmux ls` and `tmux capture-pane -p -t '=rc:=server' | tail`. Without the `rc-loop` agent, start the server yourself, either:
    - **at the Mac:** open Terminal and run `tmux new -s rc -n server`, then `rc-loop`, as in step 6 of the [setup checklist](setup-checklist.md); or
    - **over SSH, once step 1 is done:** have the Mac's Terminal start it, so Claude Code is signed in (see [known issues](known-issues.md#credentials-stored-in-the-keychain-dont-work-over-ssh)):
      ```sh

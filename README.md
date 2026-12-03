@@ -29,12 +29,14 @@ Built while building [Fratelli Software](https://fratellisoftware.com).
 | `bin/rc-loop` | Runs `claude remote-control` in your repo and restarts it 30s after it exits. |
 | `bin/ask-local` | Sends one prompt (plus anything piped in) to a local Ollama model and prints the answer. |
 | `bin/rc-doctor` | Read-only health check: links, clone state, server, sign-in, restart loops, tmux, Ollama, and the tunnel if you use one. `--json` for scripts, `--no-fetch` to skip contacting GitHub. |
+| `bin/ollama-warm` | Optional: loads the models you list into memory at login and keeps them there, so the first request after a reboot doesn't wait for a large model to load. |
 | `bin/ollama-tunnel` | Optional: exposes Ollama to a hosted app through ngrok, behind Basic auth, and rotates its password. |
 | `install.sh` | Symlinks `bin/*` into `~/.local/bin`, so this clone is the only copy of the scripts. |
 | `config/rc-loop.env.example` | Settings for `rc-loop`. Copy it to `~/.config/rc-loop.env`. |
 | `claude-md/local-model.md` | A CLAUDE.md section that tells Claude when to use `ask-local` and when not to. |
+| `config/ollama-warm.env.example` | Settings for `ollama-warm`. Copy it to `~/.config/ollama-warm.env`. |
 | `config/ollama-tunnel.env.example` | Settings for `ollama-tunnel`. Copy it to `~/.config/ollama-tunnel.env`. |
-| `launchd/` | Optional: start the server at login, and keep `ollama-tunnel` running. Together they bring everything back after a reboot. |
+| `launchd/` | Optional: start the server at login, load the models with `ollama-warm`, and keep `ollama-tunnel` running. Together they bring everything back after a reboot. |
 | [`docs/setup-checklist.md`](docs/setup-checklist.md) | Step-by-step setup, plus a recurring "is it running as expected?" check. |
 | [`docs/operator-guide.md`](docs/operator-guide.md) | What's on the Mac's screen and what to do with it. Start here if you're running it. |
 | [`docs/known-issues.md`](docs/known-issues.md) | Open problems, unverified claims and gotchas. |
