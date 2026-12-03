@@ -108,11 +108,15 @@ curl -sf http://localhost:11434/api/tags >/dev/null && pass "Ollama answers on :
 # Models ollama-warm should keep loaded: only checked once ~/.config/ollama-warm.env exists.
 if [[ -f "$HOME/.config/ollama-warm.env" ]]; then
   warm=$(source "$HOME/.config/ollama-warm.env"; print -r -- "${OLLAMA_WARM_MODELS:-}")
-  if loaded=$(curl -sf --max-time 5 http://localhost:11434/api/ps | /usr/bin/jq -r '.models[]?.name' 2>/dev/null); then
+  if ps_json=$(curl -sf --max-time 5 http://localhost:11434/api/ps); then
+    loaded=$(print -r -- "$ps_json" | /usr/bin/jq -r '.models[]?.name' 2>/dev/null)
     for m in ${=warm}; do
+      [[ ${m:t} == *:* ]] || m+=":latest"   # Ollama lists an untagged name as name:latest
       print -r -- "$loaded" | grep -qxF -- "$m" && pass "$m is loaded" \
         || bad "$m isn't loaded (ollama-warm runs at login; run it now, see ~/Library/Logs/ollama-warm.log)"
     done
+  elif [[ -n "${=warm}" ]]; then
+    bad "Ollama isn't answering, so the models in ~/.config/ollama-warm.env aren't loaded"
   fi
 fi
 group tunnel

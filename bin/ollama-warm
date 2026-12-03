@@ -17,21 +17,24 @@ models=("$@")
 log() { print -r -- "$(date '+%Y-%m-%d %H:%M:%S') ollama-warm: $*"; }
 
 # At login Ollama starts alongside this, so wait for it to answer.
-for (( waited = 0; ; waited += 5 )); do
-  tags=$(curl -sf --max-time 5 "$base/api/tags") && break
-  (( waited >= wait_secs )) && { log "Ollama didn't answer at $base within ${wait_secs}s"; exit 1; }
+deadline=$(( SECONDS + wait_secs ))
+until tags=$(curl -sf --max-time 5 "$base/api/tags"); do
+  (( SECONDS >= deadline )) && { log "Ollama didn't answer at $base within ${wait_secs}s"; exit 1; }
   sleep 5
 done
 
 failed=0
 for m in $models; do
+  # Ollama lists a name given without a tag as name:latest.
+  [[ ${m:t} == *:* ]] || m+=":latest"
   if ! print -r -- "$tags" | /usr/bin/jq -e --arg m "$m" 'any(.models[]; .name == $m)' >/dev/null; then
     log "$m isn't pulled (ollama pull $m); skipped"; failed=1; continue
   fi
   start=$SECONDS
   # A generate request with no prompt loads the model and returns; keep_alive -1 keeps it loaded.
   body=$(/usr/bin/jq -nc --arg m "$m" '{model: $m, keep_alive: -1}')
-  if out=$(curl -sf --max-time 600 "$base/api/generate" -d "$body"); then
+  # --fail-with-body keeps Ollama's {"error": ...} explanation when the load fails.
+  if out=$(curl -s --fail-with-body --max-time 600 "$base/api/generate" -d "$body"); then
     log "$m loaded in $(( SECONDS - start ))s"
   else
     log "loading $m failed${out:+: $out}"; failed=1
