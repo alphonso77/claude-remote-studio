@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Runs ollama-warm once at login, so the models in ~/.config/ollama-warm.env are
+     loaded before anyone asks for them. It exits when done; it isn't kept running.
+     Rename the label (and this file) to your own reverse-DNS name, copy it to
+     ~/Library/LaunchAgents/, then: launchctl bootstrap gui/$(id -u) <path>
+     (bootstrapping runs it straight away, so the models load then).
+     Logs: ~/Library/Logs/ollama-warm.log. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.example.ollama-warm</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string><string>-lc</string>
+    <string>exec "$HOME/.local/bin/ollama-warm" &gt;&gt; "$HOME/Library/Logs/ollama-warm.log" 2&gt;&amp;1</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+</dict>
+</plist>

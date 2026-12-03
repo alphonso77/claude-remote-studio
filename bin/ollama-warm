@@ -1,0 +1,40 @@
+#!/bin/zsh
+# ollama-warm: load Ollama models into memory and keep them there, so the first
+# request after a restart doesn't wait while a large model loads.
+# usage: ollama-warm            load every model in OLLAMA_WARM_MODELS (what the launch agent calls)
+#        ollama-warm <model>... load these instead
+# Ollama keeps a model loaded only once something has used it; after a reboot
+# nothing has, so OLLAMA_KEEP_ALIVE=-1 alone leaves memory empty until the first
+# request. Run this at login (launchd/com.example.ollama-warm.plist).
+# Settings come from ~/.config/ollama-warm.env (see config/ollama-warm.env.example).
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+[[ -f "$HOME/.config/ollama-warm.env" ]] && source "$HOME/.config/ollama-warm.env"
+base="${OLLAMA_WARM_URL:-http://localhost:11434}"
+wait_secs="${OLLAMA_WARM_WAIT:-300}"
+models=("$@")
+(( $# )) || models=(${=OLLAMA_WARM_MODELS:-})
+(( ${#models} )) || { echo "ollama-warm: no models; set OLLAMA_WARM_MODELS in ~/.config/ollama-warm.env" >&2; exit 2; }
+log() { print -r -- "$(date '+%Y-%m-%d %H:%M:%S') ollama-warm: $*"; }
+
+# At login Ollama starts alongside this, so wait for it to answer.
+for (( waited = 0; ; waited += 5 )); do
+  tags=$(curl -sf --max-time 5 "$base/api/tags") && break
+  (( waited >= wait_secs )) && { log "Ollama didn't answer at $base within ${wait_secs}s"; exit 1; }
+  sleep 5
+done
+
+failed=0
+for m in $models; do
+  if ! print -r -- "$tags" | /usr/bin/jq -e --arg m "$m" 'any(.models[]; .name == $m)' >/dev/null; then
+    log "$m isn't pulled (ollama pull $m); skipped"; failed=1; continue
+  fi
+  start=$SECONDS
+  # A generate request with no prompt loads the model and returns; keep_alive -1 keeps it loaded.
+  body=$(/usr/bin/jq -nc --arg m "$m" '{model: $m, keep_alive: -1}')
+  if out=$(curl -sf --max-time 600 "$base/api/generate" -d "$body"); then
+    log "$m loaded in $(( SECONDS - start ))s"
+  else
+    log "loading $m failed${out:+: $out}"; failed=1
+  fi
+done
+exit $failed
