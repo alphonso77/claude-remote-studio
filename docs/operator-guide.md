@@ -54,6 +54,8 @@ ssh <you>@<mac>.local
 rc-doctor
 ```
 
+To watch the Mac from another Mac without logging in, [infra-status](https://github.com/alphonso77/infra-status) runs `rc-doctor --json --no-fetch` over SSH and puts the result in a menu-bar icon.
+
 Use the full tmux path in a one-line `ssh host '…'` command, because Homebrew isn't on the PATH there.
 
 <a id="before-a-planned-restart"></a>**Before a planned restart:** record what you'd need to bring sessions back:
