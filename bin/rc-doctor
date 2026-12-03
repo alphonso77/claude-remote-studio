@@ -1,13 +1,37 @@
 #!/bin/zsh
 # rc-doctor: check that the installed setup matches the repo and is running.
 # Read-only. Exits non-zero if any check fails.
+#   --json      print the checks as a JSON array of {group, level, text}, where group is
+#               install, remote-control, chrome, ollama or tunnel, and level is ok, fail or note
+#   --no-fetch  don't fetch from GitHub first; compare the clone with the last-fetched origin/main
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 repo="${0:A:h:h}"
+opt_json=0 opt_fetch=1
+for arg in "$@"; do
+  case "$arg" in
+    --json) opt_json=1 ;;
+    --no-fetch) opt_fetch=0 ;;
+    -h|--help) echo "usage: rc-doctor [--json] [--no-fetch]"; exit 0 ;;
+    *) echo "usage: rc-doctor [--json] [--no-fetch]" >&2; exit 64 ;;
+  esac
+done
 [[ -f "$HOME/.config/rc-loop.env" ]] && source "$HOME/.config/rc-loop.env"
-fail=0
-pass() { echo "ok    $*"; }
-bad()  { echo "FAIL  $*"; fail=1; }
-note() { echo "note  $*"; }
+fail=0 grp="" results=()
+group() { grp=$1; }
+# jstr <text>: the text as a JSON string.
+jstr() {
+  local s=$1
+  s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/\\n}; s=${s//$'\t'/\\t}; s=${s//[[:cntrl:]]/}
+  print -rn -- "\"$s\""
+}
+report() {  # report <level> <text>
+  if (( opt_json )); then results+=( "{\"group\":$(jstr $grp),\"level\":$(jstr $1),\"text\":$(jstr $2)}" )
+  else case $1 in ok) echo "ok    $2" ;; fail) echo "FAIL  $2" ;; *) echo "note  $2" ;; esac; fi
+}
+pass() { report ok "$*"; }
+bad()  { report fail "$*"; fail=1; }
+note() { report note "$*"; }
+group install
 if [[ -z "$(command -v claude)" ]]; then bad "claude isn't on rc-loop's PATH"
 else
   ver=$(claude --version 2>/dev/null | awk 'NR==1{print $1}')
@@ -25,10 +49,12 @@ for src in "$repo"/bin/*; do
 done
 if [[ -z "$(git -C "$repo" status --porcelain)" ]]; then pass "clone has no local edits"
 else bad "clone has local edits; commit them upstream instead of editing on this machine"; fi
-git -C "$repo" fetch -q origin 2>/dev/null
-if [[ "$(git -C "$repo" rev-parse HEAD)" == "$(git -C "$repo" rev-parse origin/main 2>/dev/null)" ]]; then pass "clone is at origin/main"
-else bad "clone isn't at origin/main (on $(git -C "$repo" branch --show-current); git switch main && git pull)"; fi
+# --no-fetch is for pollers (infra-status) that shouldn't reach GitHub on every run.
+if (( opt_fetch )); then git -C "$repo" fetch -q origin 2>/dev/null; asof=""; else asof=" (as last fetched)"; fi
+if [[ "$(git -C "$repo" rev-parse HEAD)" == "$(git -C "$repo" rev-parse origin/main 2>/dev/null)" ]]; then pass "clone is at origin/main$asof"
+else bad "clone isn't at origin/main$asof (on $(git -C "$repo" branch --show-current); git switch main && git pull)"; fi
 [[ -f "$HOME/.config/rc-loop.env" ]] && pass "~/.config/rc-loop.env exists" || bad "~/.config/rc-loop.env missing"
+group remote-control
 # Match the rc-loop script itself, not anything that merely mentions it (a tail of its log
 # folder, the server's own --debug-file argument, the launch agent's start command).
 if pgrep -f '^([^ ]*/)?zsh ([^ ]*/)?rc-loop( |$)' >/dev/null; then pass "rc-loop is running"
@@ -62,6 +88,7 @@ if [[ -n "$logdir" && -d "$logdir" ]]; then
     || pass "server isn't restarting repeatedly (${#starts} start(s) in the last hour)"
 fi
 [[ "$(pmset -g 2>/dev/null | awk '$1=="sleep"{print $2}')" == 0 ]] && pass "system sleep is off" || bad "system sleep is on; Remote Control can't serve sessions while the Mac sleeps"
+group chrome
 if [[ "${RC_CHROME:-}" == 1 ]]; then
   # Chrome/Brave keep it two levels down (Google/Chrome), Edge one (Microsoft Edge).
   as="$HOME/Library/Application Support" f=NativeMessagingHosts/com.anthropic.claude_code_browser_extension.json
@@ -75,8 +102,10 @@ if [[ "${RC_CHROME:-}" == 1 ]]; then
   done
   [[ -n "$running" ]] && pass "$running is running" || bad "RC_CHROME=1 but no supported browser is running; Claude Code doesn't start it"
 fi
+group ollama
 # Ollama is optional, so its absence is a note, not a failure.
 curl -sf http://localhost:11434/api/tags >/dev/null && pass "Ollama answers on :11434" || note "Ollama isn't answering on :11434 (only matters if you use ask-local)"
+group tunnel
 # The tunnel is optional too: only checked once ~/.config/ollama-tunnel.env exists.
 if [[ -f "$HOME/.config/ollama-tunnel.env" ]]; then
   source "$HOME/.config/ollama-tunnel.env"
@@ -95,4 +124,5 @@ if [[ -f "$HOME/.config/ollama-tunnel.env" ]]; then
     esac
   fi
 fi
+(( opt_json )) && print -r -- "[${(j:,:)results}]"
 exit $fail

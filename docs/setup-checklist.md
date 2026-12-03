@@ -151,6 +151,8 @@ Run this any time, on the Mac or over SSH:
 rc-doctor
 ```
 
+For a script or a status poller, `rc-doctor --json` prints the same checks as a JSON array of `{group, level, text}` (group: `install`, `remote-control`, `chrome`, `ollama` or `tunnel`; level: `ok`, `fail` or `note`), and `--no-fetch` skips the `git fetch` before "clone is at origin/main", comparing with the last-fetched `origin/main` instead. The exit status is the same either way: non-zero when any check fails.
+
 - [ ] Every line says `ok` (`note` lines are informational, for example when you don't use Ollama). With the tunnel set up, that includes "tunnel asks for credentials". A `FAIL` saying the tunnel answered without credentials means anyone can use the model: stop the tunnel (`launchctl bootout gui/$(id -u)/<label>`) and see [Ollama tunnel](ollama-tunnel.md).
 - [ ] Including "claude was signed in when rc-loop last started the server" and "server isn't restarting repeatedly". The sign-in can lapse while the Mac sits unused (see [known issues](known-issues.md#the-sign-in-can-lapse-and-nothing-says-so)), so run `rc-doctor` now and then, not only after a restart.
 - [ ] In the `rc` tmux window (`tmux attach -t '=rc:=server'`), the top line says **Connected**, and the capacity count matches the number of sessions you expect.

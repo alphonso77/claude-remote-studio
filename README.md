@@ -28,7 +28,7 @@ Built while building [Fratelli Software](https://fratellisoftware.com).
 |---|---|
 | `bin/rc-loop` | Runs `claude remote-control` in your repo and restarts it 30s after it exits. |
 | `bin/ask-local` | Sends one prompt (plus anything piped in) to a local Ollama model and prints the answer. |
-| `bin/rc-doctor` | Read-only health check: links, clone state, server, sign-in, restart loops, tmux, Ollama, and the tunnel if you use one. |
+| `bin/rc-doctor` | Read-only health check: links, clone state, server, sign-in, restart loops, tmux, Ollama, and the tunnel if you use one. `--json` for scripts, `--no-fetch` to skip contacting GitHub. |
 | `bin/ollama-tunnel` | Optional: exposes Ollama to a hosted app through ngrok, behind Basic auth, and rotates its password. |
 | `install.sh` | Symlinks `bin/*` into `~/.local/bin`, so this clone is the only copy of the scripts. |
 | `config/rc-loop.env.example` | Settings for `rc-loop`. Copy it to `~/.config/rc-loop.env`. |
