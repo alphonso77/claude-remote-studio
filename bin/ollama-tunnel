@@ -32,6 +32,12 @@ on_http_request:
           realm: ollama
           credentials:
             - "$user:$pass"
+      # Ollama on loopback refuses any Host but localhost (DNS-rebinding guard), and ngrok
+      # forwards the public domain as the Host, so rewrite it (ngrok's documented Ollama setup).
+      - type: add-headers
+        config:
+          headers:
+            host: localhost
 EOF
   ) && chmod 600 "$tmp" && mv -f "$tmp" "$policy" || { rm -f "$tmp"; echo "ollama-tunnel: couldn't write $policy" >&2; exit 1; }
   echo "ollama-tunnel: wrote $policy" >&2
