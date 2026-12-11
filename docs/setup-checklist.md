@@ -114,7 +114,7 @@ Only if an app you host elsewhere calls this Mac's model. Sessions on the Mac do
 
 - [ ] **Set up the tunnel and its launch agent** with the steps in [Ollama tunnel](ollama-tunnel.md#set-up). Set the printed `Authorization` value on your host.
 - [ ] **`rc-doctor` shows the three tunnel checks as `ok`**, including "tunnel asks for credentials".
-- [ ] **Decide where Ollama listens.** The tunnel only needs `127.0.0.1`. If Ollama's own launch agent sets `OLLAMA_HOST=0.0.0.0:11434`, the model is also open to your home network without a password.
+- [ ] **Decide where Ollama listens.** The tunnel only needs `127.0.0.1`. If Ollama's own launch agent sets `OLLAMA_HOST=0.0.0.0:11434`, the model is also open to your home network without a password. Keep it on `127.0.0.1` unless something on your network needs it. (The fratellisoftware repo records this choice as its ADR-0008, under `docs/adr/`.)
 
 ## Optional: come back by itself after a reboot
 
