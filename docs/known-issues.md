@@ -165,6 +165,10 @@ Error: Environment env_… is already being served by another `claude remote-con
 
 Running it from a session's worktree folder works (see above).
 
+## Never branch in the live clone
+
+**Observed (2026-12-15):** a session ran `git switch -c` in the repo folder the server and its tools run from (`~/code/claude-remote-studio`) and left it on that branch, so the tools linked into `~/.local/bin` (`rc-loop`, `ask-local` and the rest) and the `claude-md/` files the global CLAUDE.md imports came from an unmerged branch for days, and infra-status flagged the Studio. Keep that folder on `main`. A session that changes this repo makes a worktree (`git worktree add -b <branch> <path> origin/main`), pushes from there, and removes the worktree when its PR merges. Check with `git -C ~/code/claude-remote-studio branch --show-current`.
+
 ## Claude in Chrome: the browser list covers your whole account
 
 **Observed (2026-10-19):** after running `claude --chrome` on the Mac, `/chrome` listed three browsers, though the Mac had one Brave window open. The other two had connected hours earlier, matching when the browser on another of our Macs connected, so the list appears to include every browser where the extension is signed in to your account, on any machine. That's our reading of what we saw; Anthropic's docs only say you choose when more than one browser is connected. The names are generic ("Browser 1") and all three said macOS. The way to tell them apart is the connection time: the Mac's browser connected when you ran `claude --chrome` there.
