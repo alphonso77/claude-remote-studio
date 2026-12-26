@@ -95,7 +95,7 @@ What's left:
 - **`rc-loop` checks the sign-in before each start.** When signed out, it prints `claude isn't signed in…` in the `rc` window and checks again every minute (`RC_SIGNIN_RETRY`), without starting the server or writing a debug log.
 - **`rc-doctor` reads the result** from `~/.local/state/rc-loop/status` (`RC_STATE_FILE`). It can't ask Claude Code itself, because over SSH it always looks signed out (see [the keychain item](#credentials-stored-in-the-keychain-dont-work-over-ssh)).
 - **`rc-doctor` also fails if the server started more than three times in the last hour,** whatever the reason.
-- **`rc-doctor` also looks in the current server's debug log** for `No OAuth token available for refresh` or `Fatal bridge error`. That catches a sign-in that vanishes while the server runs, which `rc-loop`'s check can't see, since it only runs before a start. Those messages are Claude Code's own wording and may change.
+- **`rc-doctor` also looks in the current server's debug log** for `No OAuth token available for refresh`, `Fatal bridge error` or, since 2026-12-26, the server's `connecting -> parked after auth`, which comes first. That catches a sign-in that vanishes while the server runs, which `rc-loop`'s check can't see, since it only runs before a start. Those messages are Claude Code's own wording and may change.
 
 **Observed again (2026-12-26)**, times UTC:
 - **12:51: a session's token renewal was refused** (`OAuth refresh failed (expected): Request failed with status code 400`). In the same second Claude Code changed the keychain entry, and a later `claude auth status` in a new window of the `rc` session (about 15:35) said `"loggedIn": false`. The server had last been signed in on Nov 28, 28 days earlier.
@@ -105,7 +105,7 @@ What's left:
 
 **So `rc-doctor` ignores a lost sign-in once the server has reconnected after it**, and says when both happened. Before that change, the old error kept the check failing until the next restart started a new log.
 
-**Check when a sign-in ends:** `claude auth status` shows `loginExpiresAt`; run it in a window of the `rc` session, not over SSH. Anthropic's docs say using Claude Code [doesn't extend the login](https://code.claude.com/docs/en/authentication), so sign in again before that date. They don't say how long a sign-in lasts; the one from 2026-12-26 shows an end date 27 days later.
+**Check when a sign-in ends:** run `claude auth status --text` (2.1.318 or later) in a window of the `rc` session, not over SSH. It gives a range, and Anthropic's docs say to sign in again before the earlier date; `loginExpiresAt` in the plain `claude auth status` output is the later one. Using Claude Code [doesn't extend the login](https://code.claude.com/docs/en/authentication). The docs don't say how long a sign-in lasts; for the one from 2026-12-26, the later date is 27 days on.
 
 **Unverified:** that both lapses were expiry. We didn't record the end date of either sign-in beforehand.
 

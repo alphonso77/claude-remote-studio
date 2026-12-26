@@ -81,18 +81,22 @@ if [[ -n "$logdir" && -d "$logdir" ]]; then
   # A sign-in can vanish under a running server: it stays Connected but can't renew its sessions
   # (observed 2026-11-17 to 26), and rc-loop's check only runs before a start. Its log says so.
   # After a new sign-in the server reconnects by itself (observed 2026-12-26), so only a loss
-  # with no reconnect after it counts. The reconnect pattern is anchored to the server's own
-  # lines: a stray match there would hide a real loss.
+  # with no reconnect after it counts. "parked after auth" is the first sign (95 minutes before
+  # the token error that day) and repeats at every retry, so it survives the log rotating. The
+  # watch patterns are anchored to the server's own lines: a stray match could hide a real loss.
   newest=( "$logdir"/remote-control-<->-<->.log(N.om[1]) )
   lost="" was="" back=""
   (( ${#newest} )) && IFS='|' read -r lost was back < <(LC_ALL=C awk '
-    /No OAuth token available for refresh|Fatal bridge error/ { if (lost == "") lost = substr($1, 1, 16) }
+    /No OAuth token available for refresh|Fatal bridge error/ ||
+    /^[0-9-]+T[0-9:.]+Z \[[A-Z]+\] \[bridge:watch\] connecting -> parked after auth$/ {
+      if (lost == "") lost = substr($1, 1, 16)
+    }
     /^[0-9-]+T[0-9:.]+Z \[[A-Z]+\] \[bridge:watch\] connecting -> connected$/ {
       if (lost != "") { was = lost; back = substr($1, 1, 16); lost = "" }
     }
     END { print lost "|" was "|" back }' "$newest[1]")
   if [[ -n "$lost" ]]; then
-    bad "the server lost its sign-in at $lost UTC (${newest[1]:t}); sign in again, and restart the server if this hasn't cleared about 20 minutes later"
+    bad "the server lost its sign-in at $lost UTC (${newest[1]:t}); run claude auth login in Terminal on the Mac's screen, and restart the server if this hasn't cleared about 20 minutes later"
   elif [[ -n "$was" ]]; then pass "the server lost its sign-in at $was UTC but reconnected at $back UTC"
   else pass "the server's log shows no lost sign-in"; fi
   (( ${#starts} > 3 )) && bad "the server started ${#starts} times in the last hour; see the newest log in $logdir and the rc window" \
