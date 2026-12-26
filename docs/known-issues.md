@@ -79,7 +79,7 @@ What's left:
 
 ## The sign-in can lapse, and nothing says so
 
-**Status:** cause unknown; `rc-loop` and `rc-doctor` now catch it (2026-11-28).
+**Status:** happened twice; probably the sign-in expiring after about four weeks. `rc-loop` and `rc-doctor` catch it (since 2026-11-28), and signing in again fixes it without a restart (observed 2026-12-26).
 
 **Observed (2026-11-15 to 28)**, from the server's debug logs (times UTC):
 - **The sign-in went missing on Nov 15.** The server had run since Oct 26. The keychain entry `Claude Code-credentials` changed at 17:02. From 19:04, each session's token renewal failed with `No OAuth token available for refresh` (three tries, then `Refresh chain exhausted`), and the sessions' heartbeats got `401 … Token expired`. The sessions stopped answering then.
@@ -97,7 +97,17 @@ What's left:
 - **`rc-doctor` also fails if the server started more than three times in the last hour,** whatever the reason.
 - **`rc-doctor` also looks in the current server's debug log** for `No OAuth token available for refresh` or `Fatal bridge error`. That catches a sign-in that vanishes while the server runs, which `rc-loop`'s check can't see, since it only runs before a start. Those messages are Claude Code's own wording and may change.
 
-**Unverified:** why the sign-in lapsed. The Mac didn't restart between Oct 26 and Nov 28 (`last`); whether it stayed online is unknown. Run `rc-doctor` now and then, not only after a restart.
+**Observed again (2026-12-26)**, times UTC:
+- **12:51: a session's token renewal was refused** (`OAuth refresh failed (expected): Request failed with status code 400`). In the same second Claude Code changed the keychain entry, and a later `claude auth status` in a new window of the `rc` session (about 15:35) said `"loggedIn": false`. The server had last been signed in on Nov 28, 28 days earlier.
+- **13:01: the server's own connection stopped** (`[bridge:watch] connecting -> parked after auth`). It retried every 10 to 20 minutes. `No OAuth token available for refresh` only appeared at 14:36. One session failed with a 401 at 14:41; the other five kept running.
+- **15:50: `claude auth login`** in Terminal on the Mac's screen.
+- **16:03: the server reconnected by itself** at its next retry (`connecting -> connected`), with the five sessions still running. No restart was needed.
+
+**So `rc-doctor` ignores a lost sign-in once the server has reconnected after it**, and says when both happened. Before that change, the old error kept the check failing until the next restart started a new log.
+
+**Check when a sign-in ends:** `claude auth status` shows `loginExpiresAt`; run it in a window of the `rc` session, not over SSH. Anthropic's docs say using Claude Code [doesn't extend the login](https://code.claude.com/docs/en/authentication), so sign in again before that date. They don't say how long a sign-in lasts; the one from 2026-12-26 shows an end date 27 days later.
+
+**Unverified:** that both lapses were expiry. We didn't record the end date of either sign-in beforehand.
 
 ## Server mode exits after about 10 minutes offline
 

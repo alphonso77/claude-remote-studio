@@ -93,7 +93,7 @@ cd ~/code/my-project
 git worktree add -b worktree-bridge-cse_<…> .claude/worktrees/bridge-cse_<…> <commit>
 ```
 
-<a id="signing-in-again"></a>**Signing in again:** don't run `/login` over SSH. It wrote the sign-in to `~/.claude/.credentials.json`, a plain-text file (observed 2026-10-27); presumably because the keychain can't be used over SSH (see [known issues](known-issues.md#credentials-stored-in-the-keychain-dont-work-over-ssh)). Sign in from a new window of the `rc` tmux session (`Ctrl+B`, then `C`), which can use the keychain, or from the phone. If a `/login` over SSH already happened, we delete that file once the SSH shell that ran it is closed. What deleting it does to a server already running is untested.
+<a id="signing-in-again"></a>**Signing in again:** don't run `/login` over SSH. It wrote the sign-in to `~/.claude/.credentials.json`, a plain-text file (observed 2026-10-27); presumably because the keychain can't be used over SSH (see [known issues](known-issues.md#credentials-stored-in-the-keychain-dont-work-over-ssh)). Sign in from a new window of the `rc` tmux session (`Ctrl+B`, then `C`), which can use the keychain, or from the phone. A running server picks up the new sign-in at its next retry, up to about 20 minutes later, and keeps its sessions (observed 2026-12-26), so run `rc-doctor` before deciding to restart it. If a `/login` over SSH already happened, we delete that file once the SSH shell that ran it is closed. What deleting it does to a server already running is untested.
 
 **A phone session stopped responding:** send it another message. In server mode, a crashed session is served again when you message it; no restart needed.
 
