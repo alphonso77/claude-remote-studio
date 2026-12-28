@@ -103,6 +103,22 @@ if [[ -n "$logdir" && -d "$logdir" ]]; then
     || pass "server isn't restarting repeatedly (${#starts} start(s) in the last hour)"
 fi
 [[ "$(pmset -g 2>/dev/null | awk '$1=="sleep"{print $2}')" == 0 ]] && pass "system sleep is off" || bad "system sleep is on; Remote Control can't serve sessions while the Mac sleeps"
+# macOS can log heat warnings about once a second when a heavy job starts, then stop while the Mac
+# stays far below its normal speed (observed 2026-12-26; docs/known-issues.md). So look back 24
+# hours, or to the last start if that's more recent. A stray one is harmless (a healthy MacBook
+# logged two in a week), so it takes a minute's worth to fail.
+zmodload zsh/datetime
+since=$(( EPOCHSECONDS - 86400 ))
+boot=$(sysctl -n kern.boottime 2>/dev/null | sed -nE 's/^\{ sec = ([0-9]+),.*/\1/p')
+(( ${boot:-0} > since )) && since=$boot
+lines=0 heat=0 heat_last=""
+read -r lines heat heat_last < <(pmset -g log 2>/dev/null | LC_ALL=C awk -v since="$(strftime '%Y-%m-%d %H:%M:%S' $since)" '
+  $4 == "ThermalEvent" && /DarkWake thermal emergency/ && ($1 " " $2) >= since { n++; last = $1 " " substr($2, 1, 5) }
+  END { print NR, n + 0, last }')
+if (( ${lines:-0} == 0 )); then note "couldn't read the power log (pmset -g log), so heat warnings weren't checked"
+elif (( heat >= 60 )); then
+  bad "macOS logged $heat heat warnings in the last day, the latest at $heat_last local time; the Mac may be running very slowly. Check its speed and fans before shutting it down (docs/known-issues.md)"
+else pass "no run of heat warnings since the last start or in the last day"; fi
 group chrome
 if [[ "${RC_CHROME:-}" == 1 ]]; then
   # Chrome/Brave keep it two levels down (Google/Chrome), Edge one (Microsoft Edge).

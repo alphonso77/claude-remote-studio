@@ -109,6 +109,28 @@ What's left:
 
 **Unverified:** that both lapses were expiry. We didn't record the end date of either sign-in beforehand.
 
+## The Mac ran far below its normal speed until it was shut down
+
+**Status:** cause unknown. It was fine after being shut down, unplugged and dusted (2026-12-27), and `rc-doctor` now watches for the heat warnings that came with it.
+
+**Observed (2026-12-26 to 27, Mac Studio M4 Max, macOS 26.5.1, up 17 days):**
+- **A job using all the performance cores ran at full speed for about 12 seconds, then at about a third.** macOS reported heat state 1 ("fair"), and there seemed to be no air from the fans. After about 8 minutes without load it was back to full speed, until the next long load.
+- **The power log filled with heat warnings,** about one a second from 22:52, when the job started, to 23:35: `ThermalEvent … Ignored DarkWake thermal emergency signal`. The job stayed slow for hours after they stopped. The log also had runs of them on Dec 20 and Dec 23; we don't know whether the Mac was slow then.
+- **DarkWake is the state where a sleeping Mac wakes partway to do background work.** This Mac doesn't sleep, and its log showed no sleep or wake around the warnings.
+- **`pmset -g therm` showed nothing**, and Low Power Mode was off.
+- **After that it was fine.** We shut it down, unplugged it, vacuumed its vents from the outside (there was little dust), and started it again about 25 minutes later. Apple Diagnostics found no fault. A 10-minute load on 10 cores stayed at 98% or more of full speed at heat state 0, in the cabinet where it had been slow, with the doors closed. The fans rose from 1,000 to about 1,160 RPM, and there were no new warnings.
+
+**`rc-doctor` fails when there were 60 or more of these warnings** in the last 24 hours, or since the last start if that's more recent. The failure clears a day after the last warnings, whether or not the Mac is still slow. It can't see a slowdown that comes without warnings.
+
+**If it happens again, look before shutting it down,** because that may remove the evidence:
+- **Warnings:** `pmset -g log | grep ThermalEvent | tail`
+- **Heat state** (0 normal, 1 fair, 2 serious, 3 critical): `osascript -l JavaScript -e 'ObjC.import("Foundation"); $.NSProcessInfo.processInfo.thermalState'`
+- **Fan speeds under load,** with a fan-monitoring app. Fans still near their minimum while the Mac is slow and warm point to the fan control. Fans that speed up point to heat the Mac can't get rid of.
+
+Then shut it down, wait a few minutes and start it again; we don't know whether a plain restart is enough. If it's still slow, run [Apple Diagnostics](https://support.apple.com/102550).
+
+**Unverified:** that the heat control was stuck. It fits the apparent lack of airflow, but we didn't read the fan speeds while the Mac was slow. The restart, the time without power, the cooling down and the cleaning came together, so any of them may have fixed it.
+
 ## Server mode exits after about 10 minutes offline
 
 **Status:** documented by Anthropic, not yet observed here.
