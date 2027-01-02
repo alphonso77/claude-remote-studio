@@ -183,9 +183,18 @@ The short reference in brackets (such as `[abc123]`) changed at every restart. F
 
 So after a restart, have each session list its peers again before messaging by name. This is probably related to the rename issue at the top of this page.
 
-## Archiving a session ends it like a crash
+## Archiving a session
 
-**Observed (2026-10-27):** archiving a session from the Claude desktop app ends it the way a crash does, and the server keeps its worktree. So `/exit` a session before archiving it, and remove its worktree yourself (see [stand down a session](operator-guide.md#stand-down-a-session)).
+**Observed (2026-12-31, Claude Code 2.1.358, archiving from the iPhone app):** archiving tells the server to stop the session's process, and the server then decides about its worktree. Its debug log (`RC_DEBUG_DIR`) shows which way it went:
+- **Removed**, with its branch, when the worktree had no uncommitted changes and the session had no commits of its own: `Removed agent worktree at: …`. Our session that only used the server's own `worktree-bridge-cse_…` branch went this way.
+- **Kept** otherwise: `[bridge:worktree] kept <folder> dirty=false commitsAhead=46 …`. This session had worked on its own feature branch, and the server counted that branch's commits as its own although the branch had already merged. The server released the worktree's lock and didn't come back for it later.
+- **Kept and still locked** when the session's process had already ended with an error: the log shows `exited status=failed` and a forced stop, no keep-or-remove line, and the server kept holding the lock until a restart.
+
+A server restart keeps every worktree, whatever its state (`kept … commitsAhead=0`, observed 2026-12-28 and 2026-12-29), so the sessions can be brought back. On 2026-10-27, on an older Claude Code, stopping the server deleted a clean worktree instead (see [which sessions come back](#which-sessions-come-back-after-a-restart)).
+
+So expect leftovers from any session that committed on a branch of its own, and clear them with `rc-worktrees --prune` (see [stand down a session](operator-guide.md#stand-down-a-session)).
+
+**Earlier (2026-10-27):** archiving from the Claude desktop app ended a session the way a crash does and kept its worktree. We then used `/exit` before archiving; with the behavior above that's no longer needed.
 
 ## Only one server per folder
 
