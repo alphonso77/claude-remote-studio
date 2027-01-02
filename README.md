@@ -29,6 +29,7 @@ Built while building [Fratelli Software](https://fratellisoftware.com).
 | `bin/rc-loop` | Runs `claude remote-control` in your repo and restarts it 30s after it exits. |
 | `bin/ask-local` | Sends one prompt (plus anything piped in) to a local Ollama model and prints the answer. |
 | `bin/rc-doctor` | Read-only health check: links, clone state, server, sign-in, restart loops, heat warnings, tmux, Ollama, and the tunnel if you use one. `--json` for scripts, `--no-fetch` to skip contacting GitHub. |
+| `bin/rc-worktrees` | Lists the git worktrees the server made for its sessions and which are safe to remove (archived, nothing running, no uncommitted, untracked or ignored files, merged). `--prune` removes those. Archiving a session leaves its worktree behind when the session committed on a branch of its own. |
 | `bin/ollama-warm` | Optional: loads the models you list into memory at login and keeps them there, so the first request after a reboot doesn't wait for a large model to load. |
 | `bin/ollama-tunnel` | Optional: exposes Ollama to a hosted app through ngrok, behind Basic auth, and rotates its password. |
 | `install.sh` | Symlinks `bin/*` into `~/.local/bin`, so this clone is the only copy of the scripts. |

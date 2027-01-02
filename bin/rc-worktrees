@@ -1,0 +1,195 @@
+#!/bin/zsh
+# rc-worktrees: list the git worktrees the Remote Control server made for its sessions, and
+# remove the ones it left behind. Read-only unless --prune.
+# usage: rc-worktrees [--prune] [--agents] [--ignored] [--base <ref>]... [repo-dir]
+#   repo-dir   defaults to RC_REPO from ~/.config/rc-loop.env
+#   --base     a ref that counts as "merged" (repeatable); default: origin's default branch, as
+#              last fetched (run git fetch first if it's stale)
+#   --prune    remove each worktree marked "removable", and its local branch when that branch
+#              is merged too
+#   --agents   also consider sub-agents' worktrees (agent-*); see below
+#   --ignored  allow removing worktrees that hold git-ignored files (node_modules, .env, build
+#              output), which git worktree remove deletes with them
+#
+# A session's worktree (.claude/worktrees/bridge-cse_<id>) is removable only when all of these hold:
+#   - no process mentions its session id, and it isn't the folder rc-worktrees runs from;
+#   - the server's debug log (RC_DEBUG_DIR) records that the session was archived, with no sign of
+#     it being served again since. A session that crashed or was stopped without archiving is
+#     served again when it's next messaged, and needs its worktree then. The logs are kept
+#     RC_LOG_DAYS days (30), so an older archive isn't seen;
+#   - it has no uncommitted, untracked or (without --ignored) ignored files;
+#   - its commit is in one of the base refs;
+#   - any lock on it was taken by Claude Code. The server doesn't release its lock when a session
+#     whose process already failed is archived (observed 2026-12-31), so such a lock is stale.
+# A sub-agent's worktree (agent-*) has no session id and runs inside its parent's process. With
+# --agents it counts as removable when it's clean and merged and no live process holds its lock;
+# a sub-agent that hasn't locked its worktree can't be told apart from a finished one, so use
+# --agents only when no session is running sub-agents.
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+usage='usage: rc-worktrees [--prune] [--agents] [--ignored] [--base <ref>]... [repo-dir]'
+opt_prune=0 opt_agents=0 opt_ignored=0 bases=() repo=""
+while (( $# )); do
+  case "$1" in
+    --prune) opt_prune=1 ;;
+    --agents) opt_agents=1 ;;
+    --ignored) opt_ignored=1 ;;
+    --base) [[ -n "$2" ]] || { echo "$usage" >&2; exit 64; }; bases+=("$2"); shift ;;
+    -h|--help) echo "$usage"; exit 0 ;;
+    -*) echo "$usage" >&2; exit 64 ;;
+    *) [[ -z "$repo" ]] || { echo "$usage" >&2; exit 64; }; repo="$1" ;;
+  esac
+  shift
+done
+[[ -f "$HOME/.config/rc-loop.env" ]] && source "$HOME/.config/rc-loop.env"
+repo="${repo:-${RC_REPO:-}}"
+[[ -n "$repo" ]] || { echo "rc-worktrees: no repo (pass one, or set RC_REPO in ~/.config/rc-loop.env)" >&2; exit 64; }
+repo="$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null)" || { echo "rc-worktrees: not a git repo: $repo" >&2; exit 1; }
+logdir="${RC_DEBUG_DIR-$HOME/Library/Logs/rc-loop}"
+if (( ${#bases} == 0 )); then
+  b=$(git -C "$repo" rev-parse --abbrev-ref origin/HEAD 2>/dev/null)
+  [[ -n "$b" ]] || { echo "rc-worktrees: can't tell origin's default branch; pass --base <ref>" >&2; exit 1; }
+  bases=("$b")
+fi
+base_names=()   # the bases' branch names (origin/main -> main): never deleted
+for b in "${bases[@]}"; do
+  git -C "$repo" rev-parse -q --verify "$b^{commit}" >/dev/null || { echo "rc-worktrees: unknown ref: $b" >&2; exit 1; }
+  base_names+=("${b#*/}" "$b")
+done
+[[ -n "$logdir" && -d "$logdir" ]] || echo "note: no server debug logs at ${logdir:-(RC_DEBUG_DIR is empty)}, so no session counts as archived"
+here="${PWD:A}"
+
+# archived <id>: the server logged a successful archive of session cse_<id> and, after that,
+# nothing that looks like serving it again. Only the server's own logs (remote-control-<date>-<time>.log,
+# rotated to .log.1) are read, not the per-session logs beside them. Their lines start with an
+# ISO timestamp, so sorting them orders the events.
+archived() {
+  [[ -n "$logdir" && -d "$logdir" ]] || return 1
+  local logs=( "$logdir"/remote-control-<->-<->.log(N) "$logdir"/remote-control-<->-<->.log.<->(N) )
+  (( ${#logs} )) || return 1
+  local lines=( ${(f)"$(grep -hF "cse_$1" "${logs[@]}" 2>/dev/null | sort)"} )
+  (( ${#lines} )) || return 1
+  local i last=0
+  for i in {1..${#lines}}; do
+    [[ "${lines[i]}" == *"/sessions/cse_$1/archive -> 200"* ]] && last=$i
+  done
+  (( last )) || return 1
+  for (( i = last + 1; i <= ${#lines}; i++ )); do
+    [[ "${lines[i]}" == *(Resuming|Created worktree|[Ss]pawn)* ]] && return 1
+  done
+  return 0
+}
+
+# running <pattern>: a process's command line matches. -a includes pgrep's own ancestors, which
+# macOS pgrep otherwise leaves out: run from inside a session, that session's process is one.
+# Only "no match" (exit 1) counts as not running; an error counts as running.
+running() {
+  pgrep -a -f -- "$1" >/dev/null
+  (( $? != 1 ))
+}
+
+# Read `git worktree list --porcelain`: blocks of "worktree <path>", "HEAD <sha>",
+# "branch refs/heads/<name>" or "detached", and "locked [reason]", separated by blank lines.
+paths=() heads=() branches=() locks=()
+p="" h="" br="" lk="-"
+flush() {
+  [[ -n "$p" ]] && { paths+=("$p"); heads+=("$h"); branches+=("$br"); locks+=("$lk"); }
+  p="" h="" br="" lk="-"
+}
+while IFS= read -r line; do
+  case "$line" in
+    "worktree "*) flush; p="${line#worktree }" ;;
+    "HEAD "*) h="${line#HEAD }" ;;
+    "branch "*) br="${line#branch refs/heads/}" ;;
+    locked) lk="" ;;
+    "locked "*) lk="${line#locked }" ;;
+  esac
+done < <(git -C "$repo" worktree list --porcelain)
+flush
+
+removable=() rm_branches=() rm_locks=() shown=0
+for i in {1..${#paths}}; do
+  wt="${paths[i]}"
+  [[ "$wt" == "$repo/.claude/worktrees/"* ]] || continue
+  name="${wt:t}" branch="${branches[i]}" lock="${locks[i]}" why=() kind="" id=""
+  case "$name" in
+    bridge-cse_*) kind=session id="${name#bridge-cse_}" ;;
+    agent-*) kind=agent ;;
+    *) kind=other ;;
+  esac
+  if [[ ! -d "$wt" ]]; then
+    why+=("folder is missing (git worktree prune clears the entry)")
+  else
+    [[ "$here" == "${wt:A}" || "$here" == "${wt:A}"/* ]] && why+=("rc-worktrees is running in it")
+    if [[ $kind == session ]]; then
+      if running "(cse|session)_$id( |$)"; then why+=("session running")
+      elif ! archived "$id"; then why+=("not archived as far as the server's logs show")
+      fi
+    elif [[ $kind == agent ]]; then
+      (( opt_agents )) || why+=("sub-agent worktree (--agents to include)")
+      # A sub-agent's lock names the process that took it; while that's alive, the agent may be too.
+      lockpid="${${(M)lock:#*\(pid <->*}#*\(pid }"; lockpid="${lockpid%%[^0-9]*}"
+      [[ -n "$lockpid" ]] && kill -0 "$lockpid" 2>/dev/null && why+=("its lock's process ($lockpid) is running")
+    else
+      why+=("not made by the server")
+    fi
+    # Untracked files listed one by one whatever status.showUntrackedFiles says, and ignored ones
+    # too: git worktree remove deletes both. A failing git status counts as not clean.
+    if st=$(git -C "$wt" status --porcelain --untracked-files=all --ignored 2>/dev/null); then
+      changed=( ${(f)"$(print -r -- "$st" | grep -v '^!! ')"} )
+      ignored=( ${${(f)"$(print -r -- "$st" | grep '^!! ')"}#!! } )
+      (( ${#changed} )) && why+=("uncommitted changes")
+      (( ${#ignored} && ! opt_ignored )) && why+=("ignored files: ${(j:, :)ignored[1,3]}$( (( ${#ignored} > 3 )) && print -n ", …") (--ignored to remove them too)")
+    else
+      why+=("git status failed")
+    fi
+    merged=""
+    for b in "${bases[@]}"; do
+      git -C "$repo" merge-base --is-ancestor "${heads[i]}" "$b" 2>/dev/null && { merged=$b; break; }
+    done
+    [[ -n "$merged" ]] || why+=("not merged into ${(j:, :)bases}")
+    [[ "$lock" != "-" && "$lock" != "claude "* ]] && why+=("locked by something other than Claude Code: ${lock:-no reason given}")
+  fi
+  state="" detail=""
+  if (( ${#why} )); then state="keep"; detail="${(j:; :)why}"
+  else
+    state="removable"; detail="merged into $merged"
+    [[ $kind == session ]] && detail="archived, clean, $detail"
+    [[ "$lock" != "-" ]] && detail="$detail; stale lock"
+    removable+=("$wt"); rm_branches+=("$branch"); rm_locks+=("$lock")
+  fi
+  printf '%-10s %-38s %-44s %s\n' "$state" "$name" "${branch:-(detached)}" "$detail"
+  shown=1
+done
+(( shown )) || echo "no worktrees under $repo/.claude/worktrees"
+(( opt_prune )) || { (( ${#removable} )) && echo "\n${#removable} removable; rerun with --prune to remove them"; exit 0; }
+(( ${#removable} )) || exit 0
+
+for i in {1..${#removable}}; do
+  wt="${removable[i]}" branch="${rm_branches[i]}" lock="${rm_locks[i]}"
+  # A stale lock has to go first: git worktree remove refuses a locked worktree. --force only
+  # because the worktree holds ignored files, which were checked above (--ignored).
+  [[ "$lock" != "-" ]] && git -C "$repo" worktree unlock "$wt"
+  force=(); (( opt_ignored )) && force=(--force)
+  if ! git -C "$repo" worktree remove "${force[@]}" "$wt"; then
+    [[ "$lock" != "-" ]] && git -C "$repo" worktree lock --reason "$lock" "$wt" 2>/dev/null
+    echo "failed   ${wt:t} (left in place, lock restored)"; continue
+  fi
+  echo "removed  ${wt:t}"
+  [[ -n "$branch" ]] || continue
+  # Delete the branch only if no other worktree has it checked out, it isn't a base branch itself
+  # (a session that checked out main leaves main alone), and its tip is merged.
+  if git -C "$repo" worktree list --porcelain | grep -qxF "branch refs/heads/$branch"; then
+    echo "         kept branch $branch (checked out elsewhere)"; continue
+  fi
+  tip=$(git -C "$repo" rev-parse -q --verify "refs/heads/$branch") || continue
+  if (( ${base_names[(Ie)$branch]} )); then
+    echo "         kept branch $branch (same as a base)"; continue
+  fi
+  for b in "${bases[@]}"; do
+    if git -C "$repo" merge-base --is-ancestor "$tip" "$b"; then
+      git -C "$repo" branch -q -D "$branch" && echo "         deleted branch $branch"
+      continue 2
+    fi
+  done
+  echo "         kept branch $branch (not merged)"
+done
